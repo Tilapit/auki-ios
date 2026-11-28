@@ -21,6 +21,30 @@ struct Texts: Sendable {
     var locating: String { pick("Haetaan sijaintiasi…", "Finding your location…") }
     var searching: String { pick("Haetaan apteekkeja…", "Finding pharmacies…") }
 
+    // MARK: The place search
+
+    var searchPlace: String { pick("Hae paikan nimellä", "Search by place name") }
+    var placeLabel: String { pick("Paikka", "Place") }
+    var placePlaceholder: String { pick("Esim. Kamppi tai Riika", "E.g. Kamppi or Riga") }
+    var placeSubmit: String { pick("Hae", "Search") }
+    var findingPlace: String { pick("Haetaan paikkaa…", "Finding the place…") }
+    var back: String { pick("Takaisin", "Back") }
+    var searchElsewhere: String { pick("Hae toinen paikka", "Search another place") }
+
+    /// What a lookup that found nothing came to: a heading, and what to do.
+    func lookupNote(_ lookup: SearchModel.Lookup) -> (title: String, body: String)? {
+        switch lookup {
+        case .notFound(let query):
+            (pick("Paikkaa ”\(query)” ei löytynyt", "No place found for “\(query)”"), pick("Tarkista kirjoitusasu tai kokeile lähintä kaupunkia.", "Check the spelling or try the nearest town."))
+        case .offline:
+            (pick("Ei verkkoyhteyttä", "You're offline"), pick("Paikan haku tarvitsee yhteyden. Yritä uudelleen, kun yhteys palaa.", "Place search needs a connection. Try again when it returns."))
+        case .failed:
+            (pick("Paikan haku ei onnistunut juuri nyt", "Couldn't search for the place right now"), pick("Vika on palvelussa, ei laitteessasi. Yritä hetken päästä uudelleen.", "The fault is in the service, not your device. Try again in a moment."))
+        case .idle, .finding:
+            nil
+        }
+    }
+
     // MARK: Results
 
     func openNow(_ count: Int) -> String {
@@ -36,6 +60,11 @@ struct Texts: Sendable {
         pick("Päivitetty \(format.time(of: instant))", "Updated at \(format.time(of: instant))")
     }
     var refresh: String { pick("Päivitä sijainti ja tulokset", "Update location and results") }
+    /// For results around a searched place: the place stays, the statuses and the walks are new.
+    var refreshPlace: String { pick("Päivitä tulokset", "Update the results") }
+    func placeUpdated(_ place: String, _ instant: Int) -> String {
+        pick("\(place). Päivitetty \(format.time(of: instant)).", "\(place). Updated at \(format.time(of: instant)).")
+    }
     var nearestOpen: String { pick("Lähin auki nyt", "Nearest open now") }
     var opensFirst: String { pick("Avautuu ensimmäisenä", "Opens first") }
     var others: String { pick("Muut lähellä", "Others nearby") }
