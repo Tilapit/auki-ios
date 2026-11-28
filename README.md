@@ -12,7 +12,9 @@ A job application project by Janne Lappi for Treat Health. Not a Treat product, 
 ## What it does
 
 - **The first window:** "Näytä apteekit lähelläni" / "Show pharmacies near me".
-- **The results:** an Apple map with a lit cross for each pharmacy, and a sheet over it with the one that leads (the nearest open one, or the one that opens first) and the list, by distance.
+- **The results:** an Apple map with a lit cross for each pharmacy, and a sheet over it with the one that leads (the nearest open one, or the one that opens first) and the list.
+- **Walking times** from Apple's own directions, as the web has them from openrouteservice: the nearest twenty are asked about at once, the list waits at most a second and a half, then it is shown once, by walking time, and never reordered. Without them in time it is by straight line and says so.
+- **Ehditkö**, "will you make it": when the pharmacy that leads closes within the hour, the card shows when you would be there, when it closes and the minutes to spare; when the walk would end too late, it says so and offers the next one open.
 - **A pharmacy's sheet**, as a place card in Apple's Maps: its status, the week's opening hours as the web groups them, what OpenStreetMap knows of it, "Soita" and "Reitti Apple Kartoissa".
 - Finnish first, then English, as the phone's language says.
 
@@ -27,9 +29,10 @@ Info.plist                the app's two languages; the rest of its Info.plist co
 Auki/
   App/                    the entry, the palette (the web's tokens), the clock, the few numbers
   Core/                   the tile contract and the time logic, pure:
-                          Tiles, TileFile, Search, HoursStatus, Zone, Geo, Ehditko, Week;
+                          Tiles, TileFile, Search, HoursStatus, Zone, Geo, Ehditko, Week, Walking;
                           and Handoff, the links a pharmacy's sheet leads to
-  Data/                   TileStore (the data host), Locator (the device's position, once)
+  Data/                   TileStore (the data host), Locator (the device's position, once),
+                          AppleWalking (the walking times, from Apple)
   Model/                  SearchModel (the one flow), Listing (what leads at a given moment)
   Text/                   Texts (every string, Finnish and English side by side), Format
   Views/                  the first window, the results (map and sheet), a pharmacy's sheet, the problem view
@@ -38,6 +41,7 @@ AukiTests/                the tests
 AukiUITests/              a finger on a pharmacy's sheet, in the Simulator: a scheme of its own, run on demand
 Shared/                   copied from the web app's repository: the test vectors and the product's name
 scripts/refresh-shared.sh copies them again
+DESIGN-LOG.md             the design decisions made here; the earlier ones are in the web app's
 ```
 
 New files in `Auki/`, `AukiTests/` and `AukiUITests/` belong to their target without a change to the project file: all three are folders Xcode keeps in step with the disk. A new vector file is the exception: it is listed by name, in the group "Shared with the web".
@@ -72,13 +76,14 @@ xcodebuild test -project Auki.xcodeproj -scheme Auki -destination 'platform=iOS 
 
 Another simulator works as well: `xcrun simctl list devices available` lists them. If no simulator runtime is installed (`xcrun simctl list runtimes` prints none): `xcodebuild -runFirstLaunch`, then `xcodebuild -downloadPlatform iOS`.
 
-68 tests, in Swift Testing:
+84 tests, in Swift Testing:
 
 - **The shared vectors.** The project copies `Shared/vectors/*.json` into the test bundle as they are, so both apps are checked against the same bytes: `zone.json`, `tiles.json`, `status.json`, `search.json`, `tile-file.json`, `ehditko.json`, `week.json`. Distances to within 0.5 %, everything else exactly.
 - **The week in a pharmacy's sheet**, as it is printed in both languages: "Ma–pe 8.00–21.00", "To, su suljettu", "Every day open 24 hours". Each expected line is the one the web's own test expects for the same hours.
 - **The links of the sheet**, with the web's own cases: the route link carries the pharmacy's position and nothing else, a call dials the number without its spaces, an email link carries one address and nothing more, and what is not a web address is not shown as one.
 - **The texts and the formats**, in both languages: "klo 21", "klo 20.45", "1,1 km", the non-breaking spaces, "midnight". The distances are compared with what the web's `lib/format.ts` prints for the same metres.
 - **What leads the list** at a given moment: the nearest open one, the farther open one only while it is open, the one that opens first, nothing from data that is too old.
+- **Walking times**, from a source the test answers, never Apple: answers that come in time order the list once; answers that come late are called off and leave the straight line; one answer that can't be read, or no walking route to any of them, leaves the straight line too; a walk is never shorter than the straight line at 5 km/h; a second search from about the same place asks for nothing. Ehditkö in the card: the timeline, too late, and the next one open, among the list or farther away.
 - **The store**, against a data host the test answers: a search asks for `index.json` and for squares, and the position is in no address.
 - **The name**: `Brand.xcconfig` and the web's `lib/brand.ts` (`Shared/brand.ts`) name the product the same.
 - **A tile that is wrong**: an index that points nowhere, minutes no window can hold, a position that is not one. Each is refused as a failed load, and none can crash the app.
@@ -137,6 +142,7 @@ xcrun simctl io "iPhone 17" screenshot shot.png
 - `-now <epoch seconds>`: the app's clock starts from that moment. The tiles hold eight days of hours, so an evening or a night of the same week can be looked at in the afternoon.
 - `-detent peek|medium|large`: where the results' sheet starts. `-select <n>`: the nth pharmacy is picked, counting from 0, and its sheet opens. `-detail large`: that sheet starts fully up.
 - `-problem denied|unavailable|timeout|offline|failed|none|notCovered`: that view.
+- `-walking off`: Apple is asked nothing, as when its walking times don't come in time: the list is by straight line.
 - `-AppleLanguages "(en)"`: English, for the app's own texts. The system's location question follows the simulator's language, not this argument.
 - `xcrun simctl privacy "iPhone 17" reset location io.github.tilapit.auki` brings the location question back. It stays on screen until it is answered by hand or the simulator is restarted.
 
@@ -145,8 +151,10 @@ Don't open Apple's own Maps app in the same simulator: its permission questions 
 ## What the phone sends
 
 - **To the data host** (`Config.tilesOrigin`): `GET /tiles/v1/index.json` and `GET /tiles/v1/10/{x}/{y}.json`. A request names a square of 20 to 30 km, never a position. The position is only compared, on the phone, with the pharmacies of the squares it has loaded. No cookies, nothing stored on disk.
-- **To Apple**, by MapKit: the part of the map that is on screen, as any app with an Apple map sends it. This is the app's one third party, as the map tile host is the web app's.
-- Nothing else by itself. There is no server of ours: no walking times, no place search, no analytics.
+- **To Apple**, by MapKit, and to nobody else:
+  - the part of the map that is on screen, as any app with an Apple map sends it;
+  - **the walking times**: for each of the nearest twenty pharmacies, a request for a walking estimate (`MKDirections`, `calculateETA`) from the position, rounded to about a metre, to the pharmacy's position. This is the one request that carries the position. The answers are kept in memory for ten minutes, so a search again within 30 m sends nothing.
+- Apple is the app's one third party, as the map tile host and openrouteservice are the web app's. There is no server of ours: nothing goes to the web app's server, and there are no analytics.
 
 What leaves the app only when a button in a pharmacy's sheet is pressed:
 
@@ -156,9 +164,9 @@ What leaves the app only when a button in a pharmacy's sheet is pressed:
 
 ## What is still left out
 
-Walking times and ehditkö on screen, a route line on the app's own map, medicine availability, a hand-off to Google Maps. iPhone only, upright only: an iPad runs it as an iPhone app. Also not here yet: "Ei varastossa? Seuraava auki", place search, the prescription banner and the counter card abroad, the notice near the edge of the coverage, offline use, and a refresh that follows a walk (the blue dot follows it; the list is refreshed with the button).
+A route line on the app's own map, medicine availability, a hand-off to Google Maps. iPhone only, upright only: an iPad runs it as an iPhone app. Also not here yet: "Ei varastossa? Seuraava auki", place search, the prescription banner and the counter card abroad, the notice near the edge of the coverage, offline use, and a refresh that follows a walk (the blue dot follows it; the list is refreshed with the button).
 
-`Core/Ehditko.swift` is in and tested against its vectors, and nothing on screen uses it yet.
+The web shows the first ten of the list and the iOS app all twenty: with walking times, the rows past the tenth are in walking order among the twenty, and a pharmacy just beyond them by straight line could be nearer on foot.
 
 ## History
 
