@@ -232,12 +232,14 @@ struct WalkingSearchTests {
     }
 
     @Test func walkingTimesThatComeLateLeaveTheStraightLineAndAreDropped() async throws {
-        let source = Source([.walk(Walk(meters: 1400, seconds: 1100)), .walk(Walk(meters: 900, seconds: 650)), .noRoute], after: 2)
+        // The answers would come after a minute, the list waits a fifth of a second.
+        let source = Source([.walk(Walk(meters: 1400, seconds: 1100)), .walk(Walk(meters: 900, seconds: 650)), .noRoute], after: 60)
         let model = model(source, wait: 0.2)
         let started = ContinuousClock.now
         try await model.find(from: stores.position)
 
-        #expect(started.duration(to: .now) < .seconds(1.5))
+        // Not waited for: far less than the minute. (Not a measure of the wait itself: a busy CI runner takes seconds over the tiles alone.)
+        #expect(started.duration(to: .now) < .seconds(30))
         #expect(model.found.map(\.pharmacy.id) == ["n1", "n2", "n3"])
         #expect(model.walks == nil)
         #expect(!model.listing(at: noon).onFoot)
