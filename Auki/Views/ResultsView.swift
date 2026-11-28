@@ -139,12 +139,24 @@ private struct PharmacyMap: View {
     let now: Int
     @Binding var camera: MapCameraPosition
     let onSelect: (Row) -> Void
+    /// When the nearest open pharmacy's halo first appeared on these results (`Halo`).
+    @State private var haloSince: Date?
 
     @Environment(SearchModel.self) private var model
     @Environment(\.texts) private var texts
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let haloed = RouteLine.halo(in: listing)
         Map(position: $camera) {
+            // The walking route, under every marker: its glow first, then the line.
+            if let position = model.position, let target = RouteLine.target(in: listing, selectedID: model.selectedID), let path = target.walk?.path {
+                let line = RouteLine.line(from: position, path: path, to: target.pharmacy.position).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+                ForEach(RouteStroke.layers(dark: colorScheme == .dark)) { layer in
+                    MapPolyline(coordinates: line)
+                        .stroke(layer.color, style: StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round))
+                }
+            }
             UserAnnotation()
             // A searched place is where the distances are measured from: not where the user is.
             if let place = model.place {
@@ -159,6 +171,11 @@ private struct PharmacyMap: View {
                         MapMarker(kind: row.glyph, selected: row.id == model.selectedID)
                     }
                     .buttonStyle(.plain)
+                    // The nearest open pharmacy's halo, behind its own marker, as the web's: MapKit
+                    // stacks annotations at one coordinate in no set order, so a halo of its own could lie over it.
+                    .background {
+                        if row.id == haloed?.id { Halo(soon: row.glyph == .soon, since: $haloSince) }
+                    }
                     .accessibilityLabel("\(row.pharmacy.name ?? texts.fallbackName), \(texts.status(row.status, zone: row.pharmacy.zone, now: now)), \(texts.travel(row).spoken)")
                     .accessibilityAddTraits(row.id == model.selectedID ? .isSelected : [])
                     .accessibilityIdentifier(row.id == model.selectedID ? "marker-picked" : "marker")
@@ -193,7 +210,7 @@ private struct PharmacyMap: View {
     }
 }
 
-/// A pharmacy on the map: a disc with the status glyph. Open is the lit one.
+/// A pharmacy on the map: a disc with the status glyph. Open is the green one.
 private struct MapMarker: View {
     let kind: CrossGlyph.Kind
     let selected: Bool
@@ -208,7 +225,9 @@ private struct MapMarker: View {
             glyph(size * 0.5)
         }
         .frame(width: size, height: size)
-        .shadow(color: kind == .open && colorScheme == .dark ? Palette.openGlow.opacity(0.55) : .black.opacity(colorScheme == .dark ? 0 : 0.18), radius: kind == .open && colorScheme == .dark ? 8 : 3, y: kind == .open && colorScheme == .dark ? 0 : 1)
+        // A drop shadow by day. Nothing on the map glows but the route and the nearest open
+        // pharmacy's halo: in the dark the open markers no longer have a glow of their own.
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.18), radius: 3, y: 1)
         .overlay {
             if selected { Circle().strokeBorder(Palette.action, lineWidth: 2.5).padding(-4) }
         }
@@ -242,6 +261,120 @@ private struct MapMarker: View {
         case .closed, .unknown:
             CrossGlyph(kind: kind, size: size)
         }
+    }
+}
+
+/// The walking route as the map strokes it, widest first, as the web's `lib/map/style.ts` draws it.
+/// Apple's map can't blur a line, so the web's blurred glow under it is drawn as faint strokes,
+/// each narrower than the one before: where they lie on top of one another it is strongest, and
+/// the strengths below are worked out so that at every distance from the line the glow is as
+/// strong as the web's (MapLibre fades a blurred line evenly across the blur's width). It never moves.
+///
+/// - By day: the route's cobalt, 28 pt wide with an 18 pt blur at 0.34; over it the white casing,
+///   10 pt, and the line, 5.5 pt.
+/// - In the dark: sky blue, 30 pt with a 20 pt blur at 0.42, and the web's own glow under the
+///   line, 14 pt with a 9 pt blur at 0.55; over them the line, 5 pt.
+enum RouteStroke {
+    struct Layer: Identifiable {
+        var id: Int
+        var color: Color
+        var width: CGFloat
+    }
+
+    /// Width in points, and opacity.
+    static let lightGlow: [(CGFloat, Double)] = [(28, 0.015), (25, 0.03), (22, 0.03), (19, 0.03), (16, 0.031), (13, 0.032)]
+    static let darkGlow: [(CGFloat, Double)] = [(30, 0.016), (27, 0.032), (24, 0.033), (21, 0.034), (18, 0.035), (15, 0.051), (12, 0.128), (9, 0.138), (6, 0.151)]
+
+    static func layers(dark: Bool) -> [Layer] {
+        var layers = (dark ? darkGlow : lightGlow).enumerated().map { Layer(id: $0.offset, color: Palette.route.opacity($0.element.1), width: $0.element.0) }
+        if !dark { layers.append(Layer(id: layers.count, color: Palette.routeCasing, width: 10)) }
+        layers.append(Layer(id: layers.count, color: Palette.route, width: dark ? 5 : 5.5))
+        return layers
+    }
+}
+
+/// How the halo comes in, as the web's: once, when the results first appear, 1.4 s from 0.18 s
+/// on, after its marker is there. From nothing at 70 % of its size it grows to 118 % and full
+/// strength at 40 % of the way, then settles to its size. Each stretch on the curve
+/// `cubic-bezier(0.33, 0, 0.25, 1)`, as CSS eases between keyframes.
+enum HaloMotion {
+    static let delay = 0.18
+    static let duration = 1.4
+    private static let curve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.33, y: 0), endControlPoint: UnitPoint(x: 0.25, y: 1))
+
+    /// The halo's scale and opacity this long after it first appeared.
+    static func at(_ elapsed: Double) -> (scale: Double, opacity: Double) {
+        let t = (elapsed - delay) / duration
+        guard t > 0 else { return (0.7, 0) }
+        guard t < 1 else { return (1, 1) }
+        if t < 0.4 {
+            let u = curve.value(at: t / 0.4)
+            return (0.7 + 0.48 * u, u)
+        }
+        let u = curve.value(at: (t - 0.4) / 0.6)
+        return (1.18 - 0.18 * u, 1)
+    }
+
+    static func done(_ elapsed: Double) -> Bool { elapsed >= delay + duration }
+}
+
+/// The halo around the nearest open pharmacy's marker, as the web's: a soft ring of the sign's
+/// own colour, green, or amber when it closes soon (a green halo would say open where the sign
+/// says soon). It lies behind its marker, takes no touch and says nothing to VoiceOver: the
+/// marker over it does. It moves once, when the results first appear; with Reduce Motion it is
+/// there at full strength from the start.
+private struct Halo: View {
+    let soon: Bool
+    /// When this halo first appeared for these results. Kept by the results, so that the map
+    /// drawing it again, after a pan or a new minute, doesn't play it again.
+    @Binding var since: Date?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var settled = false
+
+    /// The marker's 44 points and 22 on every side, as the web's halo stands around its button.
+    static let size: CGFloat = 88
+
+    var body: some View {
+        Group {
+            if reduceMotion || settled {
+                glow
+            } else if let since {
+                TimelineView(.animation) { context in
+                    let now = HaloMotion.at(context.date.timeIntervalSince(since))
+                    glow.scaleEffect(now.scale).opacity(now.opacity)
+                }
+                .task {
+                    let left = HaloMotion.delay + HaloMotion.duration - Date.now.timeIntervalSince(since)
+                    if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+                    settled = true
+                }
+            } else {
+                Color.clear.onAppear { since = .now }
+            }
+        }
+        .frame(width: Self.size, height: Self.size)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            if let since, HaloMotion.done(Date.now.timeIntervalSince(since)) { settled = true }
+        }
+    }
+
+    /// The web's `radial-gradient(closest-side, inner 30 %, outer 62 %, transparent)`.
+    private var glow: some View {
+        let dark = colorScheme == .dark
+        let color = soon ? Palette.soonFill : Palette.lit
+        let (inner, outer) = soon ? (dark ? (0.55, 0.22) : (0.7, 0.3)) : (dark ? (0.6, 0.24) : (0.6, 0.26))
+        return Circle().fill(RadialGradient(
+            gradient: Gradient(stops: [
+                .init(color: color.opacity(inner), location: 0.3),
+                .init(color: color.opacity(outer), location: 0.62),
+                .init(color: color.opacity(0), location: 1),
+            ]),
+            center: .center, startRadius: 0, endRadius: Self.size / 2
+        ))
     }
 }
 
