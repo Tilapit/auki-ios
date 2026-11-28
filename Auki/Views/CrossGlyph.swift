@@ -94,3 +94,35 @@ struct StatusLine: View {
         }
     }
 }
+
+/// Old hours, said plainly: when the hours of a status were last checked, if that was more than
+/// a year ago, and the call that makes sure. One line under the status, in the card and in a
+/// pharmacy's sheet; never in the list's rows. No icon and no colour of its own: the cross and
+/// the status keep the signal.
+struct CheckedLine: View {
+    let row: Row
+    let now: Int
+
+    @Environment(\.texts) private var texts
+
+    var body: some View {
+        if row.checkedLongAgo(at: now), let date = row.pharmacy.checkDate {
+            Text(line(date))
+                .font(.subheadline)
+                .foregroundStyle(Palette.meta)
+                .tint(Palette.action)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("checked-long-ago")
+        }
+    }
+
+    private func line(_ date: String) -> AttributedString {
+        var text = AttributedString(texts.checked(date))
+        if let call = row.pharmacy.phone.flatMap(Handoff.call).flatMap(URL.init(string:)) {
+            var link = AttributedString(texts.checkedCall)
+            link.link = call
+            text += AttributedString(" ") + link
+        }
+        return text
+    }
+}

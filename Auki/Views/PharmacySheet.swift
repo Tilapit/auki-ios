@@ -126,6 +126,14 @@ struct PharmacySheet: View {
     // MARK: Open or closed, and how far
 
     private var summary: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            statusAndDistance
+            // Old hours: the whole width under the status, not squeezed beside the distance.
+            CheckedLine(row: row, now: now)
+        }
+    }
+
+    private var statusAndDistance: some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 StatusLine(row: row, now: now)
