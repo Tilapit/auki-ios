@@ -1,4 +1,4 @@
-# Auki for iOS (working name)
+# Auki for iOS
 
 [![Tests](https://github.com/Tilapit/auki-ios/actions/workflows/tests.yml/badge.svg)](https://github.com/Tilapit/auki-ios/actions/workflows/tests.yml)
 
