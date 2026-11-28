@@ -101,6 +101,8 @@ struct ResultsSheet: View {
             } label: {
                 Image(systemName: "magnifyingglass")
                     .font(.body.weight(.semibold))
+                    // The glyph stops growing where it would outgrow its circle.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .frame(width: 44, height: 44)
                     .overlay(Circle().strokeBorder(Palette.outline, lineWidth: 1.5))
             }
@@ -114,7 +116,7 @@ struct ResultsSheet: View {
                     if model.isRefreshing {
                         ProgressView()
                     } else {
-                        Image(systemName: "arrow.clockwise").font(.body.weight(.semibold))
+                        Image(systemName: "arrow.clockwise").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                 }
                 .frame(width: 44, height: 44)

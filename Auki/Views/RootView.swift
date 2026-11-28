@@ -18,65 +18,62 @@ struct RootView: View {
     }
 }
 
-/// The first window: one sentence, one button, nothing asked until it is pressed.
+/// The first window: one sentence and two ways to a result, nothing asked until one is pressed.
 struct FirstView: View {
     @Environment(SearchModel.self) private var model
     @Environment(\.texts) private var texts
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 24)
+        ScreenPage {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: 24)
 
-            AppMark(size: 72)
-                .padding(.bottom, 28)
+                AppMark(size: 72)
+                    .padding(.bottom, 28)
 
-            Text(texts.headline)
-                .font(.largeTitle.weight(.bold))
-                .foregroundStyle(Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.bottom, 28)
+                Text(texts.headline)
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, 28)
 
-            Button {
-                Task { await model.search() }
-            } label: {
-                HStack(spacing: 10) {
-                    if busy { ProgressView().tint(Palette.onAction) }
-                    Text(busyText ?? texts.locate)
+                Button {
+                    Task { await model.search() }
+                } label: {
+                    HStack(spacing: 10) {
+                        if busy { ProgressView().tint(Palette.onAction) }
+                        Text(busyText ?? texts.locate)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 28)
                 }
-                .frame(maxWidth: .infinity, minHeight: 28)
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(busy)
+
+                // The other way to a result: a place's name, for when the position is not to be had or not wanted.
+                Button {
+                    model.openPlaceSearch()
+                } label: {
+                    Text(texts.searchPlace).frame(maxWidth: .infinity, minHeight: 28)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(busy)
+                .accessibilityIdentifier("open-place-search")
+                .padding(.top, 10)
+
+                Text(texts.privacy)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.meta)
+                    .padding(.top, 12)
+
+                Spacer(minLength: 24)
+
+                Text(texts.project)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.meta)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(busy)
-
-            // The other way to a result: a place's name, for when the position is not to be had or not wanted.
-            Button {
-                model.openPlaceSearch()
-            } label: {
-                Text(texts.searchPlace).frame(maxWidth: .infinity, minHeight: 28)
-            }
-            .buttonStyle(SecondaryButtonStyle())
-            .disabled(busy)
-            .accessibilityIdentifier("open-place-search")
-            .padding(.top, 10)
-
-            Text(texts.privacy)
-                .font(.footnote)
-                .foregroundStyle(Palette.meta)
-                .padding(.top, 12)
-
-            Spacer(minLength: 24)
-
-            Text(texts.project)
-                .font(.footnote)
-                .foregroundStyle(Palette.meta)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 20)
-        .frame(maxWidth: 520, maxHeight: .infinity, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .background(Palette.paper.ignoresSafeArea())
     }
 
     private var busy: Bool { model.phase == .locating || model.phase == .searching }
@@ -99,62 +96,80 @@ struct ProblemView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 24)
+        ScreenPage {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer(minLength: 24)
 
-            Text(texts.title(of: problem))
-                .font(.title.weight(.bold))
-                .foregroundStyle(Palette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-
-            if let body = texts.body(of: problem) {
-                Text(body)
-                    .font(.body)
+                Text(texts.title(of: problem))
+                    .font(.title.weight(.bold))
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 10)
-            }
+                    .accessibilityAddTraits(.isHeader)
 
-            VStack(spacing: 10) {
-                if problem == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
-                    Button {
-                        openURL(settings)
-                    } label: {
-                        Text(texts.openSettings).frame(maxWidth: .infinity, minHeight: 28)
+                if let body = texts.body(of: problem) {
+                    Text(body)
+                        .font(.body)
+                        .foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 10)
+                }
+
+                VStack(spacing: 10) {
+                    if problem == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Button {
+                            openURL(settings)
+                        } label: {
+                            Text(texts.openSettings).frame(maxWidth: .infinity, minHeight: 28)
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
                     }
-                    .buttonStyle(PrimaryButtonStyle())
+                    Button {
+                        Task { await model.retry() }
+                    } label: {
+                        Text(texts.retry).frame(maxWidth: .infinity, minHeight: 28)
+                    }
+                    .buttonStyle(problem == .denied ? AnyButtonStyle(SecondaryButtonStyle()) : AnyButtonStyle(PrimaryButtonStyle()))
+                    // Nothing here, or no answer for this place: another place may have one.
+                    Button {
+                        model.openPlaceSearch()
+                    } label: {
+                        Text(model.searchedByName ? texts.searchElsewhere : texts.searchPlace).frame(maxWidth: .infinity, minHeight: 28)
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
                 }
-                Button {
-                    Task { await model.retry() }
-                } label: {
-                    Text(texts.retry).frame(maxWidth: .infinity, minHeight: 28)
-                }
-                .buttonStyle(problem == .denied ? AnyButtonStyle(SecondaryButtonStyle()) : AnyButtonStyle(PrimaryButtonStyle()))
-                // Nothing here, or no answer for this place: another place may have one.
-                Button {
-                    model.openPlaceSearch()
-                } label: {
-                    Text(model.searchedByName ? texts.searchElsewhere : texts.searchPlace).frame(maxWidth: .infinity, minHeight: 28)
-                }
-                .buttonStyle(SecondaryButtonStyle())
+                .padding(.top, 28)
+
+                EmergencyLink()
+                    .padding(.top, 20)
+
+                Spacer(minLength: 24)
+
+                Text(texts.project)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.meta)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.top, 28)
-
-            EmergencyLink()
-                .padding(.top, 20)
-
-            Spacer(minLength: 24)
-
-            Text(texts.project)
-                .font(.footnote)
-                .foregroundStyle(Palette.meta)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 20)
-        .frame(maxWidth: 520, maxHeight: .infinity, alignment: .leading)
-        .frame(maxWidth: .infinity)
+    }
+}
+
+/// A page of its own, as the first window and the problems are: it fills the screen, and scrolls
+/// when its text is too large to fit. With the largest text sizes nothing is cut off; at the
+/// usual sizes it stands as before, its spacers holding the content apart.
+struct ScreenPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                content
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 20)
+                    .frame(maxWidth: 520, minHeight: geometry.size.height, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
         .background(Palette.paper.ignoresSafeArea())
     }
 }
@@ -183,6 +198,8 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))
+            // A label that doesn't fit on one line wraps, centred, rather than being cut off.
+            .multilineTextAlignment(.center)
             .foregroundStyle(Palette.onAction)
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
@@ -195,6 +212,7 @@ struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))
+            .multilineTextAlignment(.center)
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
