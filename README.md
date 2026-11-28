@@ -26,6 +26,7 @@ Nothing in it is staged: real data, Apple's walking times, the real clock.
 - **Walking times** from Apple's own directions, as the web has them from openrouteservice: the nearest twenty are asked about at once, the list waits at most a second and a half, then it is shown once, by walking time, and never reordered. Without them in time it is by straight line and says so.
 - **Ehditkö**, "will you make it": when the pharmacy that leads closes within the hour, the card shows when you would be there, when it closes and the minutes to spare; when the walk would end too late, it says so and offers the next one open.
 - **A pharmacy's sheet**, as a place card in Apple's Maps: its status, the week's opening hours as the web groups them, what OpenStreetMap knows of it, "Soita" and "Reitti Apple Kartoissa".
+- **Old hours, said plainly:** where a pharmacy's hours were last checked more than a year ago, the card and its sheet say so under the status, "Aukioloajat tarkistettu syyskuussa 2023. Varmista soittamalla.", with the call in the sentence. The web's rule.
 - Finnish first, then English, as the phone's language says.
 
 Not here yet: see "What is still left out" below.
@@ -39,7 +40,7 @@ Info.plist                the app's two languages; the rest of its Info.plist co
 Auki/
   App/                    the entry, the palette (the web's tokens), the clock, the few numbers
   Core/                   the tile contract and the time logic, pure:
-                          Tiles, TileFile, Search, HoursStatus, Zone, Geo, Ehditko, Week, Walking;
+                          Tiles, TileFile, Search, HoursStatus, Zone, Geo, Ehditko, Week, Walking, CheckedHours;
                           and Handoff, the links a pharmacy's sheet leads to
   Data/                   TileStore (the data host), Locator (the device's position, once),
                           AppleWalking (the walking times, from Apple), PlaceFinder (a place by its name)
@@ -89,12 +90,13 @@ xcodebuild test -project Auki.xcodeproj -scheme Auki -destination 'platform=iOS 
 
 Another simulator works as well: `xcrun simctl list devices available` lists them. If no simulator runtime is installed (`xcrun simctl list runtimes` prints none): `xcodebuild -runFirstLaunch`, then `xcodebuild -downloadPlatform iOS`.
 
-91 tests, in Swift Testing:
+100 tests, in Swift Testing:
 
 - **The shared vectors.** The project copies `Shared/vectors/*.json` into the test bundle as they are, so both apps are checked against the same bytes: `zone.json`, `tiles.json`, `status.json`, `search.json`, `tile-file.json`, `ehditko.json`, `week.json`. Distances to within 0.5 %, everything else exactly.
 - **The week in a pharmacy's sheet**, as it is printed in both languages: "Ma–pe 8.00–21.00", "To, su suljettu", "Every day open 24 hours". Each expected line is the one the web's own test expects for the same hours.
 - **The links of the sheet**, with the web's own cases: the route link carries the pharmacy's position and nothing else, a call dials the number without its spaces, an email link carries one address and nothing more, and what is not a web address is not shown as one.
 - **The texts and the formats**, in both languages: "klo 21", "klo 20.45", "1,1 km", the non-breaking spaces, "midnight". The distances are compared with what the web's `lib/format.ts` prints for the same metres.
+- **Old hours**, with the web's own cases: a check holds for exactly a year and the line shows from the day after, across a leap day too; no line without a date, with one that is no date, or with one after the day of the status; a line on every status read from hours and on none of the others; the day taken on the pharmacy's own calendar; the month in Finnish in the inessive for all twelve.
 - **What leads the list** at a given moment: the nearest open one, the farther open one only while it is open, the one that opens first, nothing from data that is too old.
 - **Walking times**, from a source the test answers, never Apple: answers that come in time order the list once; answers that come late are called off and leave the straight line; one answer that can't be read, or no walking route to any of them, leaves the straight line too; a walk is never shorter than the straight line at 5 km/h; a second search from about the same place asks for nothing. Ehditkö in the card: the timeline, too late, and the next one open, among the list or farther away.
 - **Place search**, with a finder the test answers, never Apple: a place found leads to the same results, with the walking times from it; a name not found stays and the view names it; no connection and a failed search each say so; nothing is asked for an empty name; "Takaisin" leads where the search was opened from; "Päivitä" looks around the same place again without looking its name up again.

@@ -75,10 +75,26 @@ struct Format: Sendable {
         }
     }
 
+    /// The month of a date, "YYYY-MM-DD", as a sentence says when something was done in it:
+    /// "kesäkuussa 2024" / "June 2024". Finnish puts the "in" into the word (every month's name
+    /// ends in "kuu", which takes "-ssa"); the English sentence has its own "in". The year never
+    /// parts from its month at a line break. Anything else is given back as it came.
+    func inMonth(_ iso: String) -> String {
+        let pieces = iso.split(separator: "-").compactMap { Int($0) }
+        guard pieces.count >= 2, (1...12).contains(pieces[1]) else { return iso }
+        switch language {
+        case .fi: return "\(Self.finnishMonths[pieces[1] - 1])ssa\(Self.nbsp)\(pieces[0])"
+        case .en: return "\(Self.longMonths[pieces[1] - 1])\(Self.nbsp)\(pieces[0])"
+        }
+    }
+
     /// The time of an instant on the device's clock, as a status line says it: "klo 20.41" / "20:41".
     func time(of instant: Int, zone: String = TimeZone.current.identifier) -> String {
         clockShort(Zone.clock(instant, zone: zone))
     }
+
+    private static let finnishMonths = ["tammikuu", "helmikuu", "maaliskuu", "huhtikuu", "toukokuu", "kesäkuu", "heinäkuu", "elokuu", "syyskuu", "lokakuu", "marraskuu", "joulukuu"]
+    private static let longMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
     // en-GB's short month names.
     private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"]

@@ -136,7 +136,7 @@ struct ResultsSheet: View {
                 // Too late for the one that is open: the next one a walk still reaches in time.
                 if case .tooLate = listing.ehditko, let next = listing.nextOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
-                    LeadCard(label: texts.nextOpen, row: next, now: now, selected: next.id == model.selectedID) { onSelect(next) }
+                    LeadCard(label: texts.nextOpen, row: next, now: now, checked: false, selected: next.id == model.selectedID) { onSelect(next) }
                 }
                 if listing.leadIsFar, let first = listing.firstToOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
@@ -163,6 +163,8 @@ private struct LeadCard: View {
     let now: Int
     var compact = false
     var ehditko: Ehditko.Answer = .none
+    /// The line of old hours, for the pharmacy the card is about; not for a second one it names.
+    var checked = true
     let selected: Bool
     let action: () -> Void
 
@@ -246,6 +248,10 @@ private struct LeadCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("too-late")
+            }
+
+            if checked && !compact {
+                CheckedLine(row: row, now: now)
             }
 
             if row.pharmacy.dispensing == false {

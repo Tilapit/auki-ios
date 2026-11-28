@@ -27,6 +27,13 @@ struct Row: Identifiable, Equatable, Sendable {
     }
 }
 
+extension Row {
+    /// Old hours at `now`, on the pharmacy's own calendar (`CheckedHours`).
+    func checkedLongAgo(at now: Int) -> Bool {
+        CheckedHours.longAgo(checkDate: pharmacy.checkDate, status: status, today: Zone.date(now, zone: pharmacy.zone))
+    }
+}
+
 /// What the results show at one moment: the pharmacies found, each with its status at
 /// `now`, and which of them leads. Pure: the views build one every minute from what the
 /// search found, so a status changes on screen without a new search.

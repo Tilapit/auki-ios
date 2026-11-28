@@ -155,6 +155,13 @@ struct Texts: Sendable {
         }
     }
 
+    /// Old hours (`CheckedHours`): when they were last checked, "kesäkuussa 2024", and the call
+    /// that makes sure, which follows as a link where there is a number.
+    func checked(_ iso: String) -> String {
+        pick("Aukioloajat tarkistettu \(format.inMonth(iso)).", "Hours last checked in \(format.inMonth(iso)).")
+    }
+    var checkedCall: String { pick("Varmista soittamalla.", "Call to make sure.") }
+
     private var open24: String { pick("Auki ympäri vuorokauden", "Open 24 hours") }
 
     /// When a closed pharmacy opens: "klo 9", "huomenna klo 9", "ma klo 9".
