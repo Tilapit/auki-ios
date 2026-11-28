@@ -1,9 +1,12 @@
 import Foundation
 
-/// A walk to one pharmacy: how far along the streets, and how long.
+/// A walk to one pharmacy: how far along the streets, how long, and which way.
 struct Walk: Equatable, Sendable {
     var meters: Double
     var seconds: Double
+    /// The way, as Apple's answer draws it: from the street nearest the position to the one
+    /// nearest the pharmacy. The map draws it as the route (`RouteLine`). Nil when the answer had none.
+    var path: [LatLon]? = nil
 
     /// Whole minutes, rounded up: the number says whether one gets there before closing, and
     /// "3 min" must not mean three and a half. Never less than one.
@@ -76,7 +79,7 @@ enum Walking {
     /// points of the street network, so for a position in a park or a pharmacy inside a block
     /// it can come out shorter: then the straight line, at walking speed, is the least it can be.
     static func atLeastStraight(_ walk: Walk, straight meters: Double) -> Walk {
-        Walk(meters: max(walk.meters, meters.rounded()), seconds: max(walk.seconds, (meters / metersPerSecond).rounded()))
+        Walk(meters: max(walk.meters, meters.rounded()), seconds: max(walk.seconds, (meters / metersPerSecond).rounded()), path: walk.path)
     }
 
     /// The walks by pharmacy id, from one answer per candidate in the order they were asked about.

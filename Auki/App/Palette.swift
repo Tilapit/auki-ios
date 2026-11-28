@@ -34,7 +34,13 @@ enum Palette {
     static let disc = dynamic(0xFFFFFF, 0x132C52)
     static let discRing = dynamic(0x93A1B5, 0x5A7096)
 
-    /// The app's mark: the lit cross on navy, the same in both themes.
+    /// The walking route on the map, as the web's `lib/map/style.ts`: cobalt on a white casing by
+    /// day, sky blue in the dark. Its glow is the line's own colour, soft and wide, under it.
+    static let route = dynamic(0x2F5CA6, 0x8BBAEC)
+    static let routeCasing = Color.white
+
+    /// The app's mark: the lit cross on navy, the same in both themes. The lit green is also the
+    /// halo's around the nearest open pharmacy on the map.
     static let navy = Color(hex: 0x0B1B31)
     static let lit = Color(hex: 0x3DDBA0)
     static let litCore = Color(hex: 0x7FF5C9)

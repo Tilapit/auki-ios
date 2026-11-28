@@ -8,8 +8,10 @@ protocol WalkingSource: Sendable {
     func walks(from position: LatLon, to destinations: [LatLon]) async -> [Walking.Answer]
 }
 
-/// Walking times from Apple's own directions (MapKit's `MKDirections`, walking): an estimate of
-/// the time and the distance to each pharmacy, all of them asked at once.
+/// Walking times from Apple's own directions (MapKit's `MKDirections`, walking): the walking
+/// route to each pharmacy, all of them asked at once. Each answer gives the time and the
+/// distance, and the line of the way, which the map draws for the pharmacy the route goes to
+/// (`RouteLine`): so drawing it asks Apple for nothing more.
 ///
 /// This is the one request of the app that carries the position, and it goes to Apple and to
 /// nobody else: there is no server of ours (README.md, "What the phone sends"). The position is
@@ -18,7 +20,7 @@ struct AppleWalking: WalkingSource {
     func walks(from position: LatLon, to destinations: [LatLon]) async -> [Walking.Answer] {
         await withTaskGroup(of: (Int, Walking.Answer).self) { group in
             for (index, destination) in destinations.enumerated() {
-                group.addTask { (index, await Self.estimate(from: position, to: destination)) }
+                group.addTask { (index, await Self.walk(from: position, to: destination)) }
             }
             var answers = Array(repeating: Walking.Answer.unknown, count: destinations.count)
             for await (index, answer) in group { answers[index] = answer }
@@ -26,19 +28,20 @@ struct AppleWalking: WalkingSource {
         }
     }
 
-    private static func estimate(from: LatLon, to: LatLon) async -> Walking.Answer {
+    private static func walk(from: LatLon, to: LatLon) async -> Walking.Answer {
         let request = MKDirections.Request()
         request.source = item(at: from)
         request.destination = item(at: to)
         request.transportType = .walking
         let directions = Directions(MKDirections(request: request))
         do {
-            let estimate = try await withTaskCancellationHandler {
-                try await directions.value.calculateETA()
+            let response = try await withTaskCancellationHandler {
+                try await directions.value.calculate()
             } onCancel: {
                 directions.value.cancel()
             }
-            return .walk(Walk(meters: estimate.distance, seconds: estimate.expectedTravelTime))
+            guard let route = response.routes.first else { return .noRoute }
+            return .walk(Walk(meters: route.distance, seconds: route.expectedTravelTime, path: points(of: route.polyline)))
         } catch let error as MKError where error.code == .directionsNotFound {
             return .noRoute
         } catch {
@@ -47,6 +50,12 @@ struct AppleWalking: WalkingSource {
             #endif
             return .unknown
         }
+    }
+
+    private static func points(of line: MKPolyline) -> [LatLon] {
+        var coordinates = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: line.pointCount)
+        line.getCoordinates(&coordinates, range: NSRange(location: 0, length: line.pointCount))
+        return coordinates.filter(CLLocationCoordinate2DIsValid).map { LatLon(lat: $0.latitude, lon: $0.longitude) }
     }
 
     private static func item(at point: LatLon) -> MKMapItem {
