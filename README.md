@@ -40,7 +40,7 @@ Auki/
                           the problem view
   Resources/              the icon, the accent colour, the location question in English
 AukiTests/                the tests
-AukiUITests/              a finger on a pharmacy's sheet, in the Simulator: a scheme of its own, run on demand
+AukiUITests/              a finger on a pharmacy's sheet and on the place search, in the Simulator: a scheme of its own, run on demand
 Shared/                   copied from the web app's repository: the test vectors and the product's name
 scripts/refresh-shared.sh copies them again
 DESIGN-LOG.md             the design decisions made here; the earlier ones are in the web app's
@@ -104,9 +104,9 @@ xcrun simctl privacy "iPhone 17" grant location io.github.tilapit.auki
 xcodebuild test -project Auki.xcodeproj -scheme AukiUITests -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-Seven tests, about a hundred seconds: a row, the card's button and a marker open a pharmacy's sheet at half the screen with the picked marker in view above it; a pull down closes it; a finger on its content moves the sheet before anything scrolls; another marker pressed while it is up changes the pharmacy; "Näytä kartalla" brings it down from fully up, and the close button closes it.
+Eight tests, under two minutes: a row, the card's button and a marker open a pharmacy's sheet at half the screen with the picked marker in view above it; a pull down closes it; a finger on its content moves the sheet before anything scrolls; another marker pressed while it is up changes the pharmacy; "Näytä kartalla" brings it down from fully up, and the close button closes it. And the place search: "Kamppi" typed and submitted leads to its results, which say they are from Kamppi, and from them the search opens and "Takaisin" returns.
 
-They are not part of the command above, and not for every change: the app under test is the real one, standing in Kamppi, so they need the network and read whatever the data host holds that day. Run them after a change to the sheets or the map. They press nothing that leaves the app: not the route, not the call.
+They are not part of the command above, and not for every change: the app under test is the real one, standing in Kamppi, so they need the network and read whatever the data host holds that day. Run them after a change to the sheets, the map or the place search. They press nothing that leaves the app: not the route, not the call. The place search asks Apple's search for one name.
 
 ## On your own iPhone, with a free Apple ID
 
