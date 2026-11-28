@@ -6,6 +6,15 @@ The iOS app of [Auki](https://auki.vercel.app): the nearest open pharmacy, on a 
 
 A job application project by Janne Lappi for Treat Health. Not a Treat product, and not affiliated with Treat Health.
 
+<a href="docs/main-flow.mp4"><img src="docs/main-flow.gif" width="270" align="right" alt="The main flow: the first window; the results in Kamppi, Helsinki, with the nearest open pharmacy nine minutes away on foot; the list; its sheet; then Riga through the place search, where the nearest open one would be closed by the time one got there, and the next open one is offered"></a>
+
+**The main flow in 31 seconds**, on the right as a GIF and in full as a video ([`docs/main-flow.mp4`](docs/main-flow.mp4), which GitHub offers as a download), recorded in the Simulator on 28 Nov 2026 at 20.54 Helsinki time, standing in Kamppi:
+- the first window, then the results on foot;
+- the whole list, and the sheet of the pharmacy that leads;
+- then "Riika" typed into the place search. In Riga the nearest open pharmacy closed at 21, so the card says the walk would end too late, and offers the next one open, all night.
+
+Nothing in it is staged: real data, Apple's walking times, the real clock.
+
 - **The web app:** <https://auki.vercel.app>, and its repository, [Tilapit/auki](https://github.com/Tilapit/auki). It is the larger half: the data pipeline, the spec (`PLAN.md`), the design log and the research are there.
 - **This app** reads the same data as the web app, the tiles and `index.json` its nightly pipeline publishes, and works out open or closed from the same intervals. The cases both must agree on are copied here from the web's repository (`Shared/`).
 
@@ -43,6 +52,8 @@ AukiTests/                the tests
 AukiUITests/              a finger on a pharmacy's sheet and on the place search, in the Simulator: a scheme of its own, run on demand
 Shared/                   copied from the web app's repository: the test vectors and the product's name
 scripts/refresh-shared.sh copies them again
+scripts/record-tour.sh    records the video of the main flow
+docs/                     the video, and the figures of the pull requests
 DESIGN-LOG.md             the design decisions made here; the earlier ones are in the web app's
 ```
 
@@ -149,6 +160,8 @@ xcrun simctl io "iPhone 17" screenshot shot.png
 - `-place Kamppi`: the place search opens and looks the name up, as if it had been typed and submitted; `-place ""` only opens it. `-problem denied` shows the place search with its note, as the flow does.
 - `-AppleLanguages "(en)"`: English, for the app's own texts. The system's location question follows the simulator's language, not this argument.
 - `xcrun simctl privacy "iPhone 17" reset location io.github.tilapit.auki` brings the location question back. It stays on screen until it is answered by hand or the simulator is restarted.
+
+**The video** at the top of this file: `scripts/record-tour.sh` records the Simulator's screen while the UI test `MainFlowTour` goes through the main flow at a reading pace, cuts the recording to the tour and makes it small (`docs/main-flow.mp4`, and `docs/main-flow.gif` for this page; needs ffmpeg). The tour is skipped in every other run of the touch tests. What it shows depends on the hour.
 
 Don't open Apple's own Maps app in the same simulator: its permission questions then stand on top of every screenshot until the simulator is erased.
 
