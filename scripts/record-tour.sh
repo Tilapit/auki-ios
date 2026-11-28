@@ -1,9 +1,10 @@
 #!/bin/sh
 # Records the README's video of the main flow: the Simulator's screen while the UI test
 # MainFlowTour goes through the app at a reading pace, cut to the moments the tour marks,
-# made small for GitHub, with a still from it for the README.
+# made small for GitHub, and as a GIF that the README can show where it stands (GitHub's file
+# view doesn't play a video).
 #
-#   scripts/record-tour.sh                  docs/main-flow.mp4 and docs/main-flow.jpg, on "iPhone 17"
+#   scripts/record-tour.sh                  docs/main-flow.mp4 and docs/main-flow.gif, on "iPhone 17"
 #   DEVICE="iPhone 18 Pro" scripts/record-tour.sh
 #
 # The app is the real one, in Kamppi at the real time of day, against the live data host and
@@ -13,7 +14,7 @@ cd "$(dirname "$0")/.."
 
 DEVICE=${DEVICE:-iPhone 17}
 VIDEO=docs/main-flow.mp4
-STILL=docs/main-flow.jpg
+MOVING=docs/main-flow.gif
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 now() { python3 -c 'import time; print(time.time())'; }
@@ -51,5 +52,8 @@ mkdir -p docs
 ffmpeg -loglevel error -y -i "$work/raw.mp4" \
   -vf "fps=30,tpad=stop_mode=clone:stop_duration=10,trim=start=$offset:duration=$length,setpts=PTS-STARTPTS,scale=590:-2" \
   -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p -an -movflags +faststart "$VIDEO"
-ffmpeg -loglevel error -y -ss 6 -i "$VIDEO" -frames:v 1 -q:v 3 "$STILL"
-ls -l "$VIDEO" "$STILL"
+# 300 px wide at ten frames a second, in the full 256 colours: with fewer, the amber of "closes soon" turns green.
+ffmpeg -loglevel error -y -i "$VIDEO" \
+  -vf "fps=10,scale=300:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=256:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  "$MOVING"
+ls -l "$VIDEO" "$MOVING"
