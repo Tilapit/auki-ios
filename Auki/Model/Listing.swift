@@ -3,11 +3,16 @@ import Foundation
 /// One pharmacy as a row shows it at one moment.
 struct Row: Identifiable, Equatable, Sendable {
     var pharmacy: TilePharmacy
-    /// Straight-line distance from the position searched from. I1 has no walking times.
+    /// Straight-line distance from the position searched from.
     var meters: Double
     var status: HoursStatus
     /// True when the street tells it apart from another pharmacy of the same name, or it has no name.
     var showsStreet = false
+    /// The walk there, when the list has walking times. Only the list's own rows have one: the
+    /// farther open pharmacy shows a straight line, labelled as such.
+    var walk: Walk?
+    /// Open, but closed by the time a walk there ends: not a way forward.
+    var tooLate = false
 
     var id: String { pharmacy.id }
 
@@ -41,29 +46,58 @@ struct Listing: Equatable, Sendable {
     var isStale: Bool
     /// When the oldest data on screen was fetched from OpenStreetMap.
     var fetched: Int?
+    /// True when the rows are in walking order and have their walks; false when the distances are straight lines.
+    var onFoot: Bool
+    /// Ehditkö for the pharmacy that leads, when its walk is known: a timeline when it closes
+    /// within the hour, a warning when the walk would end at closing time or after it.
+    var ehditko: Ehditko.Answer = .none
+    /// When the walk to the one that leads ends too late: the next open one a walk still reaches
+    /// in time, among the rows, or else the farther open one.
+    var nextOpen: Row?
 
-    init(found: [Found], farOpen: Found? = nil, now: Int) {
+    /// `found` in the order to show, which `Walking.ordered` gives; `walks` by pharmacy id, or
+    /// nil when the list is by straight line.
+    init(found: [Found], farOpen: Found? = nil, walks: [String: Walk]? = nil, now: Int) {
         var names: [String: Int] = [:]
         for entry in found { names[entry.pharmacy.name?.lowercased() ?? "", default: 0] += 1 }
 
+        onFoot = walks != nil
         rows = found.map { entry in
             let key = entry.pharmacy.name?.lowercased() ?? ""
+            let status = HoursStatus.of(entry.pharmacy, now: now)
+            let walk = walks?[entry.pharmacy.id]
             return Row(
                 pharmacy: entry.pharmacy,
                 meters: entry.meters,
-                status: HoursStatus.of(entry.pharmacy, now: now),
-                showsStreet: entry.pharmacy.name == nil || (names[key] ?? 0) > 1
+                status: status,
+                showsStreet: entry.pharmacy.name == nil || (names[key] ?? 0) > 1,
+                walk: walk,
+                tooLate: walk.map { status.isOpen && !Ehditko.arrivesInTime(status: status, walkMin: $0.minutes, now: now) } ?? false
             )
         }
         openCount = rows.filter(\.status.isOpen).count
         isStale = !rows.isEmpty && rows.allSatisfy { $0.status == .stale }
         fetched = found.map(\.pharmacy.generated).min()
 
+        // The far one was open when it was found. It is offered only for as long as it still is.
+        let far: Row? = farOpen.flatMap { farOpen in
+            let status = HoursStatus.of(farOpen.pharmacy, now: now)
+            guard status.isOpen, !found.contains(where: { $0.pharmacy.id == farOpen.pharmacy.id }) else { return nil }
+            return Row(pharmacy: farOpen.pharmacy, meters: farOpen.meters, status: status, showsStreet: true)
+        }
+
         if let nearestOpen = rows.first(where: \.status.isOpen) {
+            // The nearest open one leads even when a walk there ends too late: the card then says
+            // so, and offers the next one that a walk still reaches in time.
             lead = nearestOpen
-        } else if let farOpen, case let status = HoursStatus.of(farOpen.pharmacy, now: now), status.isOpen {
-            // The far one was open when it was found. It leads only for as long as it still is.
-            lead = Row(pharmacy: farOpen.pharmacy, meters: farOpen.meters, status: status, showsStreet: true)
+            if let walk = nearestOpen.walk {
+                ehditko = Ehditko.answer(status: nearestOpen.status, walkMin: walk.minutes, now: now)
+            }
+            if nearestOpen.tooLate {
+                nextOpen = rows.first { $0.id != nearestOpen.id && $0.status.isOpen && !$0.tooLate } ?? far
+            }
+        } else if let far {
+            lead = far
             leadIsFar = true
         }
 
@@ -78,10 +112,11 @@ struct Listing: Equatable, Sendable {
         }
     }
 
-    /// Every pharmacy on screen: the rows, and the farther open one when it leads.
+    /// Every pharmacy on screen: the rows, and the farther open one when the card offers it.
     var all: [Row] {
-        guard leadIsFar, let lead else { return rows }
-        return rows + [lead]
+        if leadIsFar, let lead { return rows + [lead] }
+        if let nextOpen, !rows.contains(where: { $0.id == nextOpen.id }) { return rows + [nextOpen] }
+        return rows
     }
 
     /// The rows under the card: everything but the pharmacy the card already shows.

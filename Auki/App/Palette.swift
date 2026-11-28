@@ -23,6 +23,9 @@ enum Palette {
     static let soonFill = Color(hex: 0xF2B544)
     static let soonTint = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xF2B544, alpha: 0.16) : UIColor(hex: 0xFCEFD6) })
     static let closedGlyph = dynamic(0x6B7990, 0x7487A5)
+    /// Ehditkö's timeline: the way from arriving to closing, and the same when the slack is tight.
+    static let track = dynamic(0x9AD5BC, 0x2A7F66)
+    static let trackSoon = dynamic(0xECD29A, 0x7A5F1F)
 
     /// The map's markers.
     static let markerOpen = dynamic(0x0D6E4F, 0x3DDBA0)

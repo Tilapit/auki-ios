@@ -46,6 +46,16 @@ struct Format: Sendable {
         return "\(tenths / 10)\(separator)\(tenths % 10)\(Self.nbsp)km"
     }
 
+    /// Whole minutes: "3 min" in both languages. Spoken, for text that is only read aloud, in
+    /// full words: "3 minuuttia", "1 minuutti" / "3 minutes", "1 minute".
+    func minutes(_ value: Int, spoken: Bool = false) -> String {
+        guard spoken else { return "\(value)\(Self.nbsp)min" }
+        switch language {
+        case .fi: return "\(value)\(Self.nbsp)\(value == 1 ? "minuutti" : "minuuttia")"
+        case .en: return "\(value)\(Self.nbsp)\(value == 1 ? "minute" : "minutes")"
+        }
+    }
+
     /// The day an instant falls on, on the device's clock: "22.11." / "22 Nov".
     func day(of instant: Int, zone: String = TimeZone.current.identifier) -> String {
         let wall = Zone.wall(at: instant, zone: zone)
