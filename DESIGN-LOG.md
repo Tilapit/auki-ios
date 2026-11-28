@@ -27,5 +27,18 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
   - **iOS's own:** in the too-late card "Näytä tiedot" stands next to "Soita". On the web the card's name is a button that opens the pharmacy; here the card's head is not, and without the route button there was no way from the card to the pharmacy's hours.
 - Status: provisional, waiting for Janne: a new state in a main view, ported from the web, with the one addition above.
 
+## 2026-11-28: Place search with MapKit's own search (provisional)
+- Where: `Auki/Views/PlaceSearchView.swift`, `Auki/Data/PlaceFinder.swift`, `Auki/Model/SearchModel.swift`; the first window, the results' header, the problem view
+- Change: New, by Janne's brief of 28 Nov 2026: place search for when location is denied or unavailable, or the user prefers it, with `MKLocalSearch`, run when submitted, not while typing, and the same results view afterwards. Laid out as the web's `PlaceSearch`, in the system's own parts:
+  - **The first window** has a second button under the first, outlined: "Hae paikan nimellä".
+  - **The view**: "Takaisin", the heading "Hae paikan nimellä", a field ("Esim. Kamppi tai Riika") and "Hae". Opened by choice, the keyboard is up. The web's texts throughout.
+  - **Every location problem lands there** (refused, not found, too slow), as on the web: a note with the problem's heading above the search, and "Avaa Asetukset" or "Yritä uudelleen" in it. Before, each had a view of its own with "Yritä uudelleen" only.
+  - **A name not found** stays in the field, and a note says which name was looked for; no connection and a failed search each say so.
+  - **The results** from a place say so under the heading ("Riika. Päivitetty klo 20.26."), mark the place on the map with Apple's own pin and its name, and measure every distance and walk from it. "Päivitä" looks around the same place again. A magnifier next to it, "Hae toinen paikka", opens the search from the results; "Takaisin" returns to them.
+  - **The problem view** (no connection, the service, nothing within 50 km, not covered) has "Hae paikan nimellä" under "Yritä uudelleen", or "Hae toinen paikka" after a searched place.
+- What Apple finds: an address or a place people name (`resultTypes` address and point of interest), the first of what it gives. The name shown is Apple's, with the town after it when the name doesn't already say it.
+- Measured in the Simulator: the place in 274 to 312 ms, the results on screen 0.8 to 0.9 s after "Hae", walking times included. Once, the first search after the app was installed took more than ten seconds.
+- Status: provisional, waiting for Janne: a new view, and a change to where the location problems go. The first window's second button and the magnifier in the results' header are new controls in main views.
+
 ## 2026-11-28: Open question: twenty rows or ten
 - The web shows the first ten of the twenty it asks walking times for: "routing 20 to show 10" lets a pharmacy across a river or a railway drop to where it belongs. The iOS app has listed all twenty since I1, and still does. With walking times the rows past the tenth are in walking order among the twenty, and a pharmacy just beyond them by straight line could be nearer on foot. Cutting the list to ten is a one-line change; it also takes ten markers off the map, which shows only the pharmacies found.
