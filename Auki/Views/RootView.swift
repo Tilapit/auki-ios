@@ -12,6 +12,8 @@ struct RootView: View {
             ResultsView()
         case .problem(let problem):
             ProblemView(problem: problem)
+        case .place(let problem):
+            PlaceSearchView(problem: problem)
         }
     }
 }
@@ -46,6 +48,17 @@ struct FirstView: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(busy)
+
+            // The other way to a result: a place's name, for when the position is not to be had or not wanted.
+            Button {
+                model.openPlaceSearch()
+            } label: {
+                Text(texts.searchPlace).frame(maxWidth: .infinity, minHeight: 28)
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(busy)
+            .accessibilityIdentifier("open-place-search")
+            .padding(.top, 10)
 
             Text(texts.privacy)
                 .font(.footnote)
@@ -113,11 +126,18 @@ struct ProblemView: View {
                     .buttonStyle(PrimaryButtonStyle())
                 }
                 Button {
-                    Task { await model.search() }
+                    Task { await model.retry() }
                 } label: {
                     Text(texts.retry).frame(maxWidth: .infinity, minHeight: 28)
                 }
                 .buttonStyle(problem == .denied ? AnyButtonStyle(SecondaryButtonStyle()) : AnyButtonStyle(PrimaryButtonStyle()))
+                // Nothing here, or no answer for this place: another place may have one.
+                Button {
+                    model.openPlaceSearch()
+                } label: {
+                    Text(model.searchedByName ? texts.searchElsewhere : texts.searchPlace).frame(maxWidth: .infinity, minHeight: 28)
+                }
+                .buttonStyle(SecondaryButtonStyle())
             }
             .padding(.top, 28)
 

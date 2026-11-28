@@ -87,14 +87,28 @@ struct ResultsSheet: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("results-title")
                 if let searchedAt = model.searchedAt {
-                    Text(texts.updated(searchedAt))
+                    // Around a searched place, the place's name: the distances are from there, not from the user.
+                    Text(model.place.map { texts.placeUpdated($0.name, searchedAt) } ?? texts.updated(searchedAt))
                         .font(.footnote)
                         .foregroundStyle(Palette.meta)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("results-place")
                 }
             }
             Spacer(minLength: 8)
             Button {
-                Task { await model.search() }
+                model.openPlaceSearch()
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .overlay(Circle().strokeBorder(Palette.outline, lineWidth: 1.5))
+            }
+            .accessibilityLabel(texts.searchElsewhere)
+            .accessibilityIdentifier("search-elsewhere")
+            .disabled(model.isRefreshing)
+            Button {
+                Task { await model.refresh() }
             } label: {
                 Group {
                     if model.isRefreshing {
@@ -106,7 +120,7 @@ struct ResultsSheet: View {
                 .frame(width: 44, height: 44)
                 .overlay(Circle().strokeBorder(Palette.outline, lineWidth: 1.5))
             }
-            .accessibilityLabel(texts.refresh)
+            .accessibilityLabel(model.place == nil ? texts.refresh : texts.refreshPlace)
             .disabled(model.isRefreshing)
         }
     }

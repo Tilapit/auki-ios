@@ -146,6 +146,11 @@ private struct PharmacyMap: View {
     var body: some View {
         Map(position: $camera) {
             UserAnnotation()
+            // A searched place is where the distances are measured from: not where the user is.
+            if let place = model.place {
+                Marker(place.name, systemImage: "mappin", coordinate: CLLocationCoordinate2D(latitude: place.position.lat, longitude: place.position.lon))
+                    .tint(Palette.action)
+            }
             ForEach(markers) { row in
                 Annotation(row.pharmacy.name ?? texts.fallbackName, coordinate: CLLocationCoordinate2D(latitude: row.pharmacy.lat, longitude: row.pharmacy.lon), anchor: .center) {
                     Button {

@@ -1,0 +1,170 @@
+import SwiftUI
+
+/// Place search: a field and "Hae", for when the device's position is refused or can't be had,
+/// or the user would rather name a place. The web's `components/PlaceSearch.tsx`: every location
+/// problem lands here, with a note that starts with a heading; a name that isn't found stays in
+/// the field and the view says which name it looked for. The search runs when the name is
+/// submitted, never while it is typed. What it finds leads to the same results as a position.
+struct PlaceSearchView: View {
+    /// Why the user is here instead of on the map, when the device's position didn't work.
+    let problem: Problem?
+
+    @Environment(SearchModel.self) private var model
+    @Environment(\.texts) private var texts
+    @State private var query = ""
+    @FocusState private var fieldFocused: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    model.closePlaceSearch()
+                } label: {
+                    Label(texts.back, systemImage: "chevron.backward")
+                        .font(.body.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                .disabled(busy)
+                .padding(.bottom, 20)
+
+                if let problem {
+                    LocationNote(problem: problem)
+                        .padding(.bottom, 28)
+                }
+
+                Text(texts.searchPlace)
+                    .font(.title.weight(.bold))
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, 16)
+
+                if let note = texts.lookupNote(model.lookup) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(note.title)
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(note.body)
+                            .font(.subheadline)
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.soonTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("lookup-note")
+                    .padding(.bottom, 16)
+                }
+
+                TextField(texts.placePlaceholder, text: $query)
+                    .font(.body)
+                    .foregroundStyle(Palette.ink)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($fieldFocused)
+                    .onSubmit(submit)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 52)
+                    .background(Palette.sheet, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(fieldFocused ? Palette.action : Palette.outline, lineWidth: 1.5))
+                    .accessibilityLabel(texts.placeLabel)
+                    .accessibilityIdentifier("place-field")
+                    .disabled(busy)
+
+                Button(action: submit) {
+                    HStack(spacing: 10) {
+                        if busy { ProgressView().tint(Palette.onAction) }
+                        Text(busy ? texts.findingPlace : texts.placeSubmit)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 28)
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(busy || query.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityIdentifier("place-submit")
+                .padding(.top, 12)
+
+                Text(texts.project)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.meta)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 40)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 520, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Palette.paper.ignoresSafeArea())
+        .onChange(of: model.lookup) { _, lookup in
+            // The name being looked for, or not found, stays in the field: also when it came from elsewhere than the keyboard.
+            switch lookup {
+            case .finding(let typed), .notFound(let typed): if query.isEmpty { query = typed }
+            default: break
+            }
+        }
+        .onAppear {
+            // A name that wasn't found stays in the field.
+            if case .notFound(let typed) = model.lookup { query = typed }
+            // Opened by choice, the field is ready for typing. After a problem the note is read first.
+            if problem == nil { fieldFocused = true }
+        }
+    }
+
+    private var busy: Bool {
+        if case .finding = model.lookup { true } else { false }
+    }
+
+    private func submit() {
+        let name = query
+        Task { await model.searchPlace(name) }
+    }
+}
+
+/// Why the device's position didn't come, and what can be done about it, above the search.
+private struct LocationNote: View {
+    let problem: Problem
+
+    @Environment(SearchModel.self) private var model
+    @Environment(\.texts) private var texts
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(texts.title(of: problem))
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                if let body = texts.body(of: problem) {
+                    Text(body)
+                        .font(.subheadline)
+                }
+            }
+            .foregroundStyle(Palette.ink)
+            .fixedSize(horizontal: false, vertical: true)
+
+            if problem == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
+                Button {
+                    openURL(settings)
+                } label: {
+                    Text(texts.openSettings).frame(minHeight: 22)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            } else {
+                Button {
+                    Task { await model.search() }
+                } label: {
+                    Text(texts.retry).frame(minHeight: 22)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.sheet, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hair, lineWidth: 1))
+        .accessibilityIdentifier("location-note")
+    }
+}

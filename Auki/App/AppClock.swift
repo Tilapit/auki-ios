@@ -21,6 +21,8 @@ enum AppClock {
 /// - `-select <n>`: with `-autostart`, the nth pharmacy of the results is picked, counting from 0: its sheet opens.
 /// - `-detail large`: that sheet starts fully up, not at half the screen.
 /// - `-problem denied|unavailable|timeout|offline|failed|none|notCovered`: that view.
+/// - `-place <name>`: the place search opens and looks the name up, as if it had been typed and
+///   submitted; `-place ""` only opens it. `-select` works after it too.
 /// - `-walking off`: Apple is asked nothing and no walking times come, as when they don't come
 ///   in time: the list is by straight line and says so.
 enum DebugOptions {
@@ -55,12 +57,18 @@ enum DebugOptions {
     static func apply(to model: SearchModel) async {
         if let problem = value("problem").flatMap(problem(named:)) {
             model.show(problem)
+            return
+        } else if let name = value("place") {
+            model.openPlaceSearch()
+            if !name.isEmpty { await model.searchPlace(name) }
         } else if has("autostart") {
             await model.search()
-            if let index = value("select").flatMap({ Int($0) }), model.found.indices.contains(index) {
-                try? await Task.sleep(for: .seconds(1))
-                model.selectedID = model.found[index].pharmacy.id
-            }
+        } else {
+            return
+        }
+        if let index = value("select").flatMap({ Int($0) }), model.found.indices.contains(index) {
+            try? await Task.sleep(for: .seconds(1))
+            model.selectedID = model.found[index].pharmacy.id
         }
     }
 
