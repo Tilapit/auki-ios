@@ -1,5 +1,7 @@
 # Auki for iOS (working name)
 
+[![Tests](https://github.com/Tilapit/auki-ios/actions/workflows/tests.yml/badge.svg)](https://github.com/Tilapit/auki-ios/actions/workflows/tests.yml)
+
 The iOS app of [Auki](https://auki.vercel.app): the nearest open pharmacy, on a map and in a list, with whether it is open now and when it closes. SwiftUI and Apple's map, no third-party packages.
 
 A job application project by Janne Lappi for Treat Health. Not a Treat product, and not affiliated with Treat Health.
@@ -80,6 +82,10 @@ Another simulator works as well: `xcrun simctl list devices available` lists the
 - **The store**, against a data host the test answers: a search asks for `index.json` and for squares, and the position is in no address.
 - **The name**: `Brand.xcconfig` and the web's `lib/brand.ts` (`Shared/brand.ts`) name the product the same.
 - **A tile that is wrong**: an index that points nowhere, minutes no window can hold, a position that is not one. Each is refused as a failed load, and none can crash the app.
+
+### In CI
+
+`.github/workflows/tests.yml` runs the same tests on GitHub's hosted macOS runner (`macos-26`), on every push to `main` and every pull request: with the newest Xcode the runner has and an iPhone simulator of the newest iOS runtime it has. On 28 Nov 2026 that was Xcode 26.6 and an iPhone 17 Pro with iOS 26.5, where this Mac has Xcode 27.2; a run took under four minutes, most of it the build. The repository is public, so the minutes cost nothing. The touch tests below are not run there: they read the live data host.
 
 ### A finger on the sheet
 
