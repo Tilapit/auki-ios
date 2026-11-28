@@ -1,0 +1,31 @@
+# Design log of the iOS app
+
+The design decisions made while building the iOS app, from 28 Nov 2026 on, when it moved to a repository of its own. The ones before that are in the web app's [`DESIGN-LOG.md`](https://github.com/Tilapit/auki/blob/main/DESIGN-LOG.md), under "iOS". "Provisional" means waiting for Janne.
+
+## 2026-11-28: Walking times from Apple, all twenty or none (provisional in one part)
+- Where: `Auki/Core/Walking.swift`, `Auki/Data/AppleWalking.swift`, `Auki/Model/SearchModel.swift`
+- Change: New, by Janne's brief of 28 Nov 2026: Apple's walking directions (`MKDirections`, walking) for the nearest pharmacies by straight line, as many as the web asks about (twenty), with the web's rule: wait at most 1.5 s, otherwise straight line and say so, never reorder.
+  - The web asks openrouteservice once for all twenty, through its own server. Apple takes one pharmacy per request, so the app sends twenty estimates (`calculateETA`) at once.
+  - The list waits for all twenty. If one has not come within 1.5 s, or can't be read, the whole list is by straight line and says so. A pharmacy Apple has no walking route to (`directionsNotFound`) counts as the web's null: it comes after those that have one.
+  - The rest is the web's `lib/walking.ts` as it is: the position rounded to about a metre, a walk never shorter than the straight line at 5 km/h, minutes rounded up, the order by time, then distance, then straight line.
+- Why all or none: a list ordered by some of the answers would put a pharmacy whose answer is late below one whose answer came, for no reason anyone could see.
+- Measured in the Simulator, standing in Kamppi, 28 Nov 2026 between 20.12 and 20.17: 20 of 20 walks in 430, 331, 250, 287 and 259 ms. Three searches within about 40 s: 20, 20, then 10 of 20 after 149 ms, the other ten refused at once with MapKit's error 4 ("Reittiohjeita ei saatavilla"). That is fifty in all, which fits a limit of about fifty a minute per app; the list of the third was by straight line, as the rule says.
+- Provisional: **an answer is kept in memory for ten minutes and used again for a search within 30 m.** So "Päivitä" pressed where one stands asks Apple for nothing, and two refreshes in a minute don't use up the app's share. The web keeps its walking times until a walk of 300 m, so the minutes shown are never more out of date than the web's. Nothing is written to disk.
+
+## 2026-11-28: The minutes lead, the distance on foot under them
+- Where: `Auki/Views/ResultsSheet.swift` (the card and the rows), `Auki/Views/PharmacySheet.swift`, the markers' VoiceOver names; `Texts.travel`
+- Change: The web's `lib/travel.ts`. With walking times the card and a pharmacy's sheet show "9 min" large and "660 m kävellen" under it, and a row "2 min" with "90 m" under it. Without them, as before: "1,1 km" and "linnuntietä". The list's heading says "Kävelymatkan mukaan" or "Linnuntietä", and the footer "Etäisyydet ovat kävelyreittejä." or "Etäisyydet ovat linnuntietä.".
+  - The farther open pharmacy has no walking time, on the web or here: it keeps its straight line, labelled as such.
+  - VoiceOver reads the unit in full words: "9 minuuttia kävellen, 660 m".
+
+## 2026-11-28: Ehditkö in the card, as the web's (provisional)
+- Where: `LeadCard` and `EhditkoTimeline` in `Auki/Views/ResultsSheet.swift`, `Auki/Model/Listing.swift`
+- Change: The web's `NearestOpenCard`, in the system's own parts.
+  - **Closing within the hour:** the status line gives way to a line from "Perillä 23.54" to "Sulkeutuu 24.00", with "6 min pelivaraa" under it; in the soon colour when the slack is tight (under five minutes, or a fifth of the walk).
+  - **The walk would end at closing time or after it:** "Et ehdi ennen sulkemista" and "Sulkeutuu klo 24, olisit perillä 0.02.", a call (it can ask them to wait), and under a line "Seuraava auki": the next open one a walk still reaches in time, from the list or farther away, with its route and call.
+  - **The search** looks farther when nothing nearby is worth the walk, closed or closed by the time a walk there ends, as the web's `noneShownOpen` does; and never offers one of the list's own pharmacies as the farther one.
+  - **iOS's own:** in the too-late card "Näytä tiedot" stands next to "Soita". On the web the card's name is a button that opens the pharmacy; here the card's head is not, and without the route button there was no way from the card to the pharmacy's hours.
+- Status: provisional, waiting for Janne: a new state in a main view, ported from the web, with the one addition above.
+
+## 2026-11-28: Open question: twenty rows or ten
+- The web shows the first ten of the twenty it asks walking times for: "routing 20 to show 10" lets a pharmacy across a river or a railway drop to where it belongs. The iOS app has listed all twenty since I1, and still does. With walking times the rows past the tenth are in walking order among the twenty, and a pharmacy just beyond them by straight line could be nearer on foot. Cutting the list to ten is a one-line change; it also takes ten markers off the map, which shows only the pharmacies found.

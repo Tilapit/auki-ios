@@ -154,7 +154,7 @@ private struct PharmacyMap: View {
                         MapMarker(kind: row.glyph, selected: row.id == model.selectedID)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(row.pharmacy.name ?? texts.fallbackName), \(texts.status(row.status, zone: row.pharmacy.zone, now: now)), \(texts.straight(row.meters))")
+                    .accessibilityLabel("\(row.pharmacy.name ?? texts.fallbackName), \(texts.status(row.status, zone: row.pharmacy.zone, now: now)), \(texts.travel(row).spoken)")
                     .accessibilityAddTraits(row.id == model.selectedID ? .isSelected : [])
                     .accessibilityIdentifier(row.id == model.selectedID ? "marker-picked" : "marker")
                 }

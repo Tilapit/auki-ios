@@ -44,7 +44,7 @@ struct ResultsSheet: View {
                                 .foregroundStyle(Palette.ink)
                                 .accessibilityAddTraits(.isHeader)
                             Spacer(minLength: 12)
-                            Text(texts.byStraight)
+                            Text(listing.onFoot ? texts.byWalking : texts.byStraight)
                                 .font(.footnote)
                                 .foregroundStyle(Palette.meta)
                         }
@@ -58,7 +58,7 @@ struct ResultsSheet: View {
                         }
                     }
 
-                    SheetFooter(fetched: listing.fetched)
+                    SheetFooter(fetched: listing.fetched, onFoot: listing.onFoot)
                         .padding(.horizontal, 20)
                         .padding(.top, 18)
                         .padding(.bottom, 28)
@@ -116,7 +116,12 @@ struct ResultsSheet: View {
     private var card: some View {
         if let lead = listing.lead {
             VStack(alignment: .leading, spacing: 14) {
-                LeadCard(label: texts.nearestOpen, row: lead, now: now, selected: lead.id == model.selectedID) { onSelect(lead) }
+                LeadCard(label: texts.nearestOpen, row: lead, now: now, ehditko: listing.ehditko, selected: lead.id == model.selectedID) { onSelect(lead) }
+                // Too late for the one that is open: the next one a walk still reaches in time.
+                if case .tooLate = listing.ehditko, let next = listing.nextOpen {
+                    Rectangle().fill(Palette.hair).frame(height: 1)
+                    LeadCard(label: texts.nextOpen, row: next, now: now, selected: next.id == model.selectedID) { onSelect(next) }
+                }
                 if listing.leadIsFar, let first = listing.firstToOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
                     LeadCard(label: texts.opensFirst, row: first, now: now, compact: true, selected: first.id == model.selectedID) { onSelect(first) }
@@ -133,12 +138,15 @@ struct ResultsSheet: View {
     }
 }
 
-/// The pharmacy the results lead with: its name, how far it is, and its status in words.
+/// The pharmacy the results lead with: its name, how far it is, and its status in words; or,
+/// when its walk is known and closing is near, ehditkö: a timeline when the walk ends within the
+/// hour before closing, a warning when it would end at closing time or after it.
 private struct LeadCard: View {
     let label: String
     let row: Row
     let now: Int
     var compact = false
+    var ehditko: Ehditko.Answer = .none
     let selected: Bool
     let action: () -> Void
 
@@ -171,32 +179,58 @@ private struct LeadCard: View {
                     }
                     // With the largest text sizes the distance goes under the name, so neither is squeezed.
                     if typeSize.isAccessibilitySize {
-                        Text(texts.straight(row.meters))
+                        Text(travel.line)
                             .font(.headline)
                             .foregroundStyle(Palette.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 2)
+                            .accessibilityLabel(travel.spoken)
                     }
                 }
                 if !typeSize.isAccessibilitySize {
                     Spacer(minLength: 12)
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(texts.format.distance(row.meters))
+                        Text(travel.primary)
                             .font(compact ? .headline : .title.weight(.bold))
                             .monospacedDigit()
                             .foregroundStyle(Palette.ink)
-                        Text(texts.straightLabel)
+                        Text(travel.secondary)
                             .font(.footnote)
+                            .monospacedDigit()
                             .foregroundStyle(Palette.meta)
                     }
                     .fixedSize()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(travel.spoken)
                 }
             }
             .accessibilityElement(children: .combine)
 
-            StatusLine(row: row, now: now)
-                .font(.body.weight(.semibold))
+            switch ehditko {
+            case .none:
+                StatusLine(row: row, now: now)
+                    .font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            case .timeline(let arrives, let closes, let slackMin):
+                EhditkoTimeline(
+                    arrive: texts.format.clock(Zone.clock(arrives, zone: row.pharmacy.zone)),
+                    closes: texts.format.clock(closingWall(closes)),
+                    slackMin: slackMin,
+                    tight: Ehditko.isTightSlack(slackMin: slackMin, walkMin: row.walk?.minutes ?? 0)
+                )
+            case .tooLate(let arrives, let closes):
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(texts.tooLate)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Palette.soon)
+                    Text(texts.tooLateDetail(closes: texts.format.clockShort(closingWall(closes)), arrive: texts.format.clock(Zone.clock(arrives, zone: row.pharmacy.zone))))
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.meta)
+                }
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("too-late")
+            }
 
             if row.pharmacy.dispensing == false {
                 Text(texts.noPrescriptions)
@@ -208,7 +242,14 @@ private struct LeadCard: View {
                 // Side by side, and one under the other with the largest text sizes.
                 let buttons = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
                 buttons {
-                    if row.status.isOpen {
+                    if case .tooLate = ehditko {
+                        // No route to a door that will be locked by then: its details, and a call that can ask them to wait.
+                        Button(action: action) {
+                            Text(texts.showDetails).frame(minHeight: 22)
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    } else if row.status.isOpen {
                         // The web's "Reitti": it opens the pharmacy's sheet, where the route is, with the map above it.
                         Button(action: action) {
                             HStack(spacing: 8) {
@@ -254,11 +295,87 @@ private struct LeadCard: View {
 
     private var name: String { row.pharmacy.name ?? texts.fallbackName }
     private var walking: Bool { Handoff.withinWalk(row.meters) }
+    private var travel: Travel { texts.travel(row) }
+
+    /// A closing time on the pharmacy's own clock. Midnight reads 24.00.
+    private func closingWall(_ closes: Int) -> String {
+        LocalMoment(now: now, instant: closes, zone: row.pharmacy.zone, closing: true).time
+    }
 
     /// The street, and the town when the tile names one.
     private var address: String? {
         let parts = [row.pharmacy.street, row.pharmacy.city].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+}
+
+/// Ehditkö as a line: when the walk ends, when the door closes, and the minutes between. The
+/// slack is in the soon colour when it is tight: under five minutes, or under a fifth of the walk.
+private struct EhditkoTimeline: View {
+    let arrive: String
+    let closes: String
+    let slackMin: Int
+    let tight: Bool
+
+    @Environment(\.texts) private var texts
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if typeSize.isAccessibilitySize {
+                // With the largest text sizes the line has no room: the same in words.
+                Text(texts.arriveCloses(arrive, closes))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Palette.ink)
+            } else {
+                HStack {
+                    Text(texts.arrive)
+                    Spacer(minLength: 12)
+                    Text(texts.closes)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Palette.meta)
+                HStack(spacing: 12) {
+                    Text(arrive)
+                    track
+                    Text(closes)
+                }
+                .font(.title2.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(Palette.ink)
+            }
+            Text(texts.slack(slackMin))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(tight ? Palette.soon : Palette.open)
+                .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(texts.timelineSpoken(arrive: arrive, closes: closes, slackMin: slackMin))
+        .accessibilityIdentifier("ehditko-timeline")
+    }
+
+    /// From arriving, a ring in the action colour, to closing, a bar in the soon colour.
+    private var track: some View {
+        ZStack {
+            Capsule()
+                .fill(tight ? Palette.trackSoon : Palette.track)
+                .frame(height: 4)
+                .padding(.leading, 6)
+                .padding(.trailing, 2)
+            HStack(spacing: 0) {
+                Circle()
+                    .fill(Palette.sheet)
+                    .overlay(Circle().strokeBorder(Palette.action, lineWidth: 3.5))
+                    .frame(width: 14, height: 14)
+                Spacer(minLength: 0)
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Palette.soon)
+                    .frame(width: 4, height: 20)
+            }
+        }
+        .frame(height: 28)
+        .frame(minWidth: 40)
     }
 }
 
@@ -293,11 +410,19 @@ private struct PharmacyRow: View {
                             .foregroundStyle(Palette.meta)
                     }
                     // With the largest text sizes the distance goes under the status, so neither is squeezed.
-                    if typeSize.isAccessibilitySize { distance }
+                    if typeSize.isAccessibilitySize {
+                        Text(travel.line)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Palette.ink)
+                            .accessibilityLabel(travel.spoken)
+                    }
                 }
                 if !typeSize.isAccessibilitySize {
                     Spacer(minLength: 12)
-                    distance.fixedSize()
+                    distance
+                        .fixedSize()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(travel.spoken)
                 }
             }
             .padding(.horizontal, 20)
@@ -315,12 +440,22 @@ private struct PharmacyRow: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    /// The minutes on foot with the distance under them, or the straight-line distance alone.
     private var distance: some View {
-        Text(texts.format.distance(row.meters))
-            .font(.body.weight(.semibold))
-            .monospacedDigit()
-            .foregroundStyle(Palette.ink)
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(travel.primary)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Palette.ink)
+            if let meters = travel.distance {
+                Text(meters)
+                    .font(.footnote)
+                    .foregroundStyle(Palette.meta)
+            }
+        }
+        .monospacedDigit()
     }
+
+    private var travel: Travel { texts.travel(row) }
 
     /// The name, with the street after it where the name alone doesn't tell pharmacies apart.
     private var name: Text {
@@ -361,12 +496,13 @@ private struct Notice: View {
 /// Under the list: how the distances are measured, whose data it is and from when, 112, and whose project this is.
 private struct SheetFooter: View {
     let fetched: Int?
+    let onFoot: Bool
 
     @Environment(\.texts) private var texts
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(texts.distancesStraight)
+            Text(onFoot ? texts.distancesWalking : texts.distancesStraight)
             if let fetched {
                 Text(texts.fetched(fetched))
             }

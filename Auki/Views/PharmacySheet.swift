@@ -53,6 +53,7 @@ struct PharmacySheet: View {
     private var pharmacy: TilePharmacy { row.pharmacy }
     private var name: String { pharmacy.name ?? texts.fallbackName }
     private var walking: Bool { Handoff.withinWalk(row.meters) }
+    private var travel: Travel { texts.travel(row) }
 
     // MARK: The name, and the way out
 
@@ -143,26 +144,28 @@ struct PharmacySheet: View {
                 }
                 // With the largest text sizes the distance goes under the status, so neither is squeezed.
                 if typeSize.isAccessibilitySize {
-                    Text(texts.straight(row.meters))
+                    Text(travel.line)
                         .font(.headline)
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(travel.spoken)
                 }
             }
             if !typeSize.isAccessibilitySize {
                 Spacer(minLength: 12)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(texts.format.distance(row.meters))
+                    Text(travel.primary)
                         .font(.title.weight(.bold))
                         .monospacedDigit()
                         .foregroundStyle(Palette.ink)
-                    Text(texts.straightLabel)
+                    Text(travel.secondary)
                         .font(.footnote)
+                        .monospacedDigit()
                         .foregroundStyle(Palette.meta)
                 }
                 .fixedSize()
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(texts.straight(row.meters))
+                .accessibilityLabel(travel.spoken)
             }
         }
     }

@@ -21,6 +21,8 @@ enum AppClock {
 /// - `-select <n>`: with `-autostart`, the nth pharmacy of the results is picked, counting from 0: its sheet opens.
 /// - `-detail large`: that sheet starts fully up, not at half the screen.
 /// - `-problem denied|unavailable|timeout|offline|failed|none|notCovered`: that view.
+/// - `-walking off`: Apple is asked nothing and no walking times come, as when they don't come
+///   in time: the list is by straight line and says so.
 enum DebugOptions {
     static func value(_ name: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -30,6 +32,18 @@ enum DebugOptions {
 
     static func has(_ name: String) -> Bool {
         ProcessInfo.processInfo.arguments.contains("-\(name)")
+    }
+
+    /// Where the walking times come from: Apple, or with `-walking off` nowhere.
+    static var walking: WalkingSource {
+        value("walking") == "off" ? NoWalking() : AppleWalking()
+    }
+
+    /// Answers nothing that can be read, at once.
+    private struct NoWalking: WalkingSource {
+        func walks(from position: LatLon, to destinations: [LatLon]) async -> [Walking.Answer] {
+            Array(repeating: .unknown, count: destinations.count)
+        }
     }
 
     static let clockOffset: Int = {

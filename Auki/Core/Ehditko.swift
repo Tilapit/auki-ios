@@ -3,9 +3,9 @@ import Foundation
 /// Ehditkö: will you make it before the pharmacy closes. The web's `lib/ehditko.ts`, checked
 /// by `tests/vectors/ehditko.json`.
 ///
-/// I1 has no walking times, so nothing on screen uses this yet: it is here so that all of
-/// the shared time logic passes its vectors, and for the Live Activity of I2 (PLAN.md
-/// section 11). All of it is in instants, so a change of the clocks on the way costs nothing.
+/// The card uses it when the walk to the pharmacy that leads is known (`Listing`), and it is
+/// what the Live Activity of I2 would use (PLAN.md section 11). All of it is in instants, so a
+/// change of the clocks on the way costs nothing.
 enum Ehditko {
     enum Answer: Equatable, Sendable {
         /// Closing is within the hour and the walk ends before it. `slackMin`: whole minutes between arriving and closing.

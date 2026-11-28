@@ -41,8 +41,23 @@ struct Texts: Sendable {
     var others: String { pick("Muut lähellä", "Others nearby") }
     var nearest: String { pick("Lähimmät apteekit", "Nearest pharmacies") }
     var byStraight: String { pick("Linnuntietä", "In a straight line") }
+    var byWalking: String { pick("Kävelymatkan mukaan", "By walking time") }
     var straightLabel: String { pick("linnuntietä", "in a straight line") }
     func straight(_ meters: Double) -> String { "\(format.distance(meters)) \(straightLabel)" }
+    func walking(_ distance: String) -> String { pick("\(distance) kävellen", "\(distance) on foot") }
+
+    /// How far a pharmacy is, in the words each place needs: the web's `lib/travel.ts`. With a
+    /// walk the minutes lead; without one the straight-line distance leads and is labelled as
+    /// such, and no minutes are guessed.
+    func travel(_ row: Row) -> Travel {
+        if let walk = row.walk {
+            let meters = format.distance(walk.meters)
+            let minutes = format.minutes(walk.minutes)
+            return Travel(primary: minutes, secondary: walking(meters), distance: meters, line: walking(minutes), spoken: "\(walking(format.minutes(walk.minutes, spoken: true))), \(meters)")
+        }
+        let meters = format.distance(row.meters)
+        return Travel(primary: meters, secondary: straightLabel, distance: nil, line: straight(row.meters), spoken: straight(row.meters))
+    }
     var fallbackName: String { pick("Apteekki", "Pharmacy") }
     var noPrescriptions: String { pick("Ei reseptilääkkeitä", "No prescriptions") }
     var map: String { pick("Kartta", "Map") }
@@ -58,6 +73,24 @@ struct Texts: Sendable {
             "The data was fetched on \(format.day(of: instant)). It is too old to tell what is open right now. Call the pharmacy before you go."
         )
     }
+
+    // MARK: Ehditkö: will you make it before it closes
+
+    var arrive: String { pick("Perillä", "Arrive") }
+    var closes: String { pick("Sulkeutuu", "Closes") }
+    func slack(_ minutes: Int, spoken: Bool = false) -> String {
+        pick("\(format.minutes(minutes, spoken: spoken)) pelivaraa", "\(format.minutes(minutes, spoken: spoken)) to spare")
+    }
+    func arriveCloses(_ arrive: String, _ closes: String) -> String { pick("Perillä \(arrive), sulkeutuu \(closes)", "Arrive \(arrive), closes \(closes)") }
+    /// The timeline as it is read aloud: "Perillä 20.44. Sulkeutuu 21.00. 16 minuuttia pelivaraa."
+    func timelineSpoken(arrive: String, closes: String, slackMin: Int) -> String {
+        "\(self.arrive) \(arrive). \(self.closes) \(closes). \(slack(slackMin, spoken: true))."
+    }
+    var tooLate: String { pick("Et ehdi ennen sulkemista", "You won't make it before closing") }
+    func tooLateDetail(closes: String, arrive: String) -> String {
+        pick("Sulkeutuu \(closes), olisit perillä \(arrive).", "Closes \(closes), you would arrive \(arrive).")
+    }
+    var nextOpen: String { pick("Seuraava auki", "Next open") }
 
     // MARK: A pharmacy's status
 
@@ -212,6 +245,7 @@ struct Texts: Sendable {
 
     var emergency: String { pick("Hätätilanteessa soita 112", "In an emergency, call 112") }
     var distancesStraight: String { pick("Etäisyydet ovat linnuntietä.", "Distances are straight lines.") }
+    var distancesWalking: String { pick("Etäisyydet ovat kävelyreittejä.", "Distances are walking routes.") }
     func fetched(_ instant: Int) -> String {
         // A Finnish date ends in a full stop of its own ("22.11."): no second one after it.
         pick("Tiedot: OpenStreetMap, haettu \(format.day(of: instant))", "Data: OpenStreetMap, fetched \(format.day(of: instant)).")
@@ -219,6 +253,20 @@ struct Texts: Sendable {
     var osm: String { pick("© OpenStreetMapin tekijät", "© OpenStreetMap contributors") }
     var privacy: String { pick("Sijaintiasi ei tallenneta.", "Your location is not saved.") }
     var project: String { pick("Janne Lapin työhakemusprojekti. Ei Treat Healthin palvelu.", "A job application project by Janne Lappi. Not affiliated with Treat Health.") }
+}
+
+/// How far a pharmacy is, in the words each place needs (`Texts.travel`).
+struct Travel: Equatable, Sendable {
+    /// The large number: walking minutes, or the distance when only the straight line is known. "3 min", "1,1 km".
+    var primary: String
+    /// The small line under it in the card and the sheet: "220 m kävellen", or "linnuntietä".
+    var secondary: String
+    /// The distance alone, under the minutes in a row of the list. Nil when the primary already is the distance.
+    var distance: String?
+    /// All of it on one line, where there is no room beside the name: "3 min kävellen", "1,1 km linnuntietä".
+    var line: String
+    /// For VoiceOver, with the unit in full words: "3 minuuttia kävellen, 220 m", "1,1 km linnuntietä".
+    var spoken: String
 }
 
 private struct TextsKey: EnvironmentKey {
