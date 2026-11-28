@@ -40,5 +40,15 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
 - Measured in the Simulator: the place in 274 to 312 ms, the results on screen 0.8 to 0.9 s after "Hae", walking times included. Once, the first search after the app was installed took more than ten seconds.
 - Status: provisional, waiting for Janne: a new view, and a change to where the location problems go. The first window's second button and the magnifier in the results' header are new controls in main views.
 
+## 2026-11-28: Old hours, said plainly, as the web says them (provisional, as on the web)
+- Where: `Auki/Core/CheckedHours.swift`, `CheckedLine` in `Auki/Views/CrossGlyph.swift`, the card in `ResultsSheet.swift`, `PharmacySheet.swift`
+- Change: The web's line of the same evening (its pull request #47, at c9346f4, not merged when this was written), by Janne's brief for the iOS night: "with the same rule". Where a pharmacy's hours were last checked more than a year ago, one line under the status: "Aukioloajat tarkistettu syyskuussa 2023. Varmista soittamalla." / "Hours last checked in September 2023. Call to make sure.", the second sentence a call where there is a number.
+  - **The rule** is the web's `checkedLongAgo`, and its tests are the web's cases: a real check date, more than a year before the pharmacy's own date at the moment of the status (exactly a year still holds), and a status read from hours. No date, a date that is no date, missing, unreadable or uncertain hours, and data older than seven days: no line.
+  - **Placement** as on the web: in the card under the status line, or under the timeline or the late warning's sentence where those carry the status, for the pharmacy the card is about; not for "Seuraava auki", nor for the small "Avautuu ensimmäisenä" under a farther open one; in a pharmacy's sheet under the status; never in the list's rows.
+  - **Tone** as on the web: the meta colour, the subheadline size, no icon; the link in the action colour.
+  - **iOS's own:** in the sheet the line takes the whole width under the status and the distance, instead of standing beside the distance in a narrow column of three lines.
+- Seen on the real data at Kamppi: Yliopiston apteekki, the pharmacy that leads there, was last checked on 13 Sep 2023, and shows the line.
+- Status: the web's provisional parts are provisional here too, and follow its review: uncertain hours without a line, the placement, the tone, the call in the line, the English wording.
+
 ## 2026-11-28: Open question: twenty rows or ten
 - The web shows the first ten of the twenty it asks walking times for: "routing 20 to show 10" lets a pharmacy across a river or a railway drop to where it belongs. The iOS app has listed all twenty since I1, and still does. With walking times the rows past the tenth are in walking order among the twenty, and a pharmacy just beyond them by straight line could be nearer on foot. Cutting the list to ten is a one-line change; it also takes ten markers off the map, which shows only the pharmacies found.
