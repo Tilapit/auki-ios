@@ -5,10 +5,10 @@ import XCTest
 /// opens at half the screen with the picked marker above it, a pull down closes it, its
 /// content moves the sheet before it scrolls, and the map behind it can still be used.
 ///
-/// Run on demand, never with the unit tests (`ios/README.md`, "Tests"):
+/// Run on demand, never with the unit tests (`README.md`, "Tests"):
 ///
 ///     xcrun simctl privacy "iPhone 17" grant location io.github.tilapit.auki
-///     xcodebuild test -project ios/Auki.xcodeproj -scheme AukiUITests -destination 'platform=iOS Simulator,name=iPhone 17'
+///     xcodebuild test -project Auki.xcodeproj -scheme AukiUITests -destination 'platform=iOS Simulator,name=iPhone 17'
 ///
 /// The app under test is the real one. It stands in Kamppi, Helsinki, and reads the real
 /// tiles of the data host, so these tests need the network. They press nothing that leaves

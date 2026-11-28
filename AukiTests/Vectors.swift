@@ -1,9 +1,10 @@
 import Foundation
 @testable import Auki
 
-/// The shared test vectors of `tests/vectors/` (written by `npm run vectors` from the web's
-/// own code). The Xcode project copies the files into the test bundle as they are, so the
-/// web and the iOS app are checked against the same bytes.
+/// The shared test vectors: the web's `tests/vectors/`, written by `npm run vectors` from the
+/// web's own code and copied into `Shared/vectors/` (`scripts/refresh-shared.sh`). The Xcode
+/// project copies the files into the test bundle as they are, so the web and the iOS app are
+/// checked against the same bytes.
 enum Vectors {
     private final class Marker {}
 

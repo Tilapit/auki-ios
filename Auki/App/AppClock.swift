@@ -13,7 +13,7 @@ enum AppClock {
 
 #if DEBUG
 /// Launch arguments of debug builds, for looking at a state without tapping through to it
-/// (`ios/README.md`, "Screenshots"). None of this is in a release build.
+/// (`README.md`, "Screenshots"). None of this is in a release build.
 ///
 /// - `-now <epoch seconds>`: the app's clock starts from that moment, and runs on from it.
 /// - `-autostart`: the search starts as if the button had been pressed.

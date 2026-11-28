@@ -122,10 +122,10 @@ struct BrandTests {
     }
 
     @Test func theNameIsTheWebsNameAndNothingInTheCodeSpellsItOut() throws {
-        // lib/brand.ts, copied into the test bundle as it is.
+        // The web's lib/brand.ts, from Shared/, copied into the test bundle as it is.
         let source = String(decoding: try Vectors.data("brand", "ts"), as: UTF8.self)
         let web = try #require(source.firstMatch(of: /BRAND = '([^']+)'/)?.1)
-        #expect(Brand.name == String(web), "ios/Brand.xcconfig and lib/brand.ts name the product differently")
+        #expect(Brand.name == String(web), "Brand.xcconfig and the web's lib/brand.ts name the product differently")
         #expect(!Brand.name.isEmpty)
         // The one text that carries the name takes it from there.
         #expect(Texts(.fi).title(of: .notCovered) == "\(web) ei vielä kata tätä maata")

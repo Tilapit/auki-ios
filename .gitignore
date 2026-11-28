@@ -1,0 +1,7 @@
+# Xcode's per-user state and build output
+xcuserdata/
+/build/
+/DerivedData/
+# your own signing team, for running the app on your own phone (README.md)
+/Local.xcconfig
+.DS_Store
