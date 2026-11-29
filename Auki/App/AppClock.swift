@@ -25,6 +25,11 @@ enum AppClock {
 ///   submitted; `-place ""` only opens it. `-select` works after it too.
 /// - `-walking off`: Apple is asked nothing and no walking times come, as when they don't come
 ///   in time: the list is by straight line and says so.
+/// - `-home <code>`: the country of the prescription is that one, as if it had been picked in the
+///   banner ("DE", "XX" for another country); `-home ""` forgets the pick, and the device's region stands.
+/// - `-banner open`: the banner's details and sources start open, and are scrolled into view.
+/// - `-counter ePrescription|paper|doctorSends`: the counter card opens by itself on that format,
+///   where the pair has lines for it.
 enum DebugOptions {
     static func value(_ name: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -55,6 +60,9 @@ enum DebugOptions {
 
     @MainActor
     static func apply(to model: SearchModel) async {
+        if let home = value("home") {
+            if home.isEmpty { UserDefaults.standard.removeObject(forKey: HomeCountry.key) } else { UserDefaults.standard.set(home, forKey: HomeCountry.key) }
+        }
         if let problem = value("problem").flatMap(problem(named:)) {
             model.show(problem)
             return

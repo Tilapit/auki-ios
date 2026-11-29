@@ -9,7 +9,8 @@ final class PlaceSearchTouchTests: XCTestCase {
     func testAPlaceTypedAndSubmittedLeadsToItsResultsAndBack() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-detent", "medium", "-AppleLanguages", "(fi)"]
+        // A prescription from Finland, at home in Kamppi: no prescription banner in the results.
+        app.launchArguments = ["-detent", "medium", "-AppleLanguages", "(fi)", "-home", "FI"]
         app.launch()
 
         // The first window's second way: the place search, with the field ready for typing.
