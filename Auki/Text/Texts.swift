@@ -249,6 +249,50 @@ struct Texts: Sendable {
         }
     }
 
+    // MARK: A prescription from another country: the banner and the counter card (the web's `banner` and `counter`)
+
+    var bannerTitle: String { pick("Resepti kotimaasta?", "Prescription from home?") }
+    var bannerHome: String { pick("Reseptin maa", "Country of the prescription") }
+    var bannerChoose: String { pick("Valitse maa", "Choose a country") }
+    var bannerOther: String { pick("Muu maa", "Another country") }
+    var bannerAsk: String {
+        pick("Valitse maa, jossa reseptisi on kirjoitettu, niin näet, käykö se täällä.", "Choose the country your prescription was written in to see whether it works here.")
+    }
+    var bannerElectronic: String { pick("Sähköinen resepti", "Electronic prescription") }
+    var bannerPaper: String { pick("Paperinen resepti", "Paper prescription") }
+    /// The research trip was made with prescriptions from Finland: every line of it is shown under these words.
+    var bannerField: String { pick("Suomalaisella reseptillä.", "With a prescription from Finland.") }
+    var bannerPharmacist: String { pick("Jos ensimmäinen vastaus on ei, pyydä farmaseuttia.", "If the first answer is no, ask for the pharmacist.") }
+    var bannerMore: String { pick("Lisätiedot ja lähteet", "Details and sources") }
+    var bannerRequired: String { pick("Paperisessa reseptissä pitää olla vähintään:", "A paper prescription has to show at least:") }
+    var bannerSources: String { pick("Lähteet", "Sources") }
+    /// A source's page: its own date where it shows one, and the day it was read.
+    func pageDated(updated: String?, checked: String) -> String {
+        if let updated {
+            return pick("Sivu päivitetty \(format.date(updated)), luettu \(format.date(checked)).", "Page updated \(format.date(updated)), read \(format.date(checked)).")
+        }
+        return pick("Luettu \(format.date(checked)).", "Read \(format.date(checked)).")
+    }
+    func sourcesRead(_ date: String) -> String { pick("Viralliset lähteet luettu \(format.date(date)).", "Official sources read \(format.date(date)).") }
+
+    var showAtCounter: String { pick("Näytä apteekissa", "Show at the counter") }
+    func counterCardIn(_ inLanguage: String) -> String { pick("Apteekkikortti \(inLanguage)", "The card \(inLanguage)") }
+    func showAtCounterLabel(_ inLanguage: String) -> String { pick("Näytä apteekissa: apteekkikortti \(inLanguage)", "Show at the counter: the card \(inLanguage)") }
+
+    var counterTitle: String { pick("Näytä tämä apteekissa", "Show this at the pharmacy") }
+    var counterFormat: String { pick("Reseptin muoto", "Prescription format") }
+    func counterFormatName(_ format: Guidance.Format) -> String {
+        switch format {
+        case .ePrescription: pick("E-resepti", "E-prescription")
+        case .paper: pick("Paperiresepti", "Paper prescription")
+        case .doctorSends: pick("Lääkäri lähettää", "Doctor sends it")
+        }
+    }
+    var counterIfNotFound: String { pick("Jos myyjä ei löydä reseptiä", "If the assistant can't find the prescription") }
+    var counterIfRefused: String { pick("Jos myyjä ei hyväksy reseptiä", "If the assistant won't accept the prescription") }
+    var counterUnreviewed: String { pick("Käännös tarkistamatta", "Unreviewed translation") }
+    var counterAwake: String { pick("Näyttö pysyy päällä.", "The screen stays on.") }
+
     // MARK: When something is in the way
 
     var retry: String { pick("Yritä uudelleen", "Try again") }

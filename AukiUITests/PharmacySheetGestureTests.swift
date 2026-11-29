@@ -20,7 +20,8 @@ final class PharmacySheetGestureTests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 60.1689, longitude: 24.9316))
         let app = XCUIApplication()
-        app.launchArguments = ["-autostart", "-detent", results, "-AppleLanguages", "(fi)"] + more
+        // A prescription from Finland, at home in Kamppi: no prescription banner between the card and the list.
+        app.launchArguments = ["-autostart", "-detent", results, "-AppleLanguages", "(fi)", "-home", "FI"] + more
         app.launch()
         XCTAssertTrue(
             app.staticTexts["results-title"].waitForExistence(timeout: 30),

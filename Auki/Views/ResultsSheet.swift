@@ -11,6 +11,27 @@ struct ResultsSheet: View {
     @Environment(SearchModel.self) private var model
     @Environment(\.texts) private var texts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The country picked in the banner, kept on the device; empty while none has been picked.
+    @AppStorage(HomeCountry.key) private var pickedHome = ""
+    @State private var counterOpen = false
+
+    private let guidance = Guidance.bundled
+
+    /// The country of the pharmacy the card leads with: at a border the guidance matches the pharmacy the user is sent to.
+    private var here: String? { (listing.lead ?? listing.firstToOpen ?? listing.rows.first)?.pharmacy.country }
+
+    /// Where the prescription is from: the one picked, else the device's region. Nobody is asked.
+    private var home: String? {
+        guidance.flatMap { HomeCountry.resolve(picked: pickedHome.isEmpty ? nil : pickedHome, region: HomeCountry.deviceRegion, in: $0) }
+    }
+
+    /// Not at home, where there is nothing to say, and only in a country the guidance covers.
+    private var abroad: Bool {
+        guard let guidance, let here, guidance.hereEntry(here) != nil else { return false }
+        return home != here
+    }
+
+    private var guide: Guidance.Guide? { abroad ? guidance?.guide(home: home, here: here) : nil }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -34,6 +55,20 @@ struct ResultsSheet: View {
                     } else {
                         card
                             .padding(.horizontal, 20)
+                            .padding(.bottom, 8)
+                        // "Näytä apteekissa", under the card of the pharmacy it is for: only where the card has something to ask for.
+                        if let guide, let card = guide.card, !card.formats.isEmpty {
+                            CounterRow(inLanguage: guide.inLanguage(texts.language)) { counterOpen = true }
+                                .padding(.horizontal, 20)
+                                .padding(.top, 6)
+                                .padding(.bottom, 8)
+                        }
+                    }
+
+                    if abroad, let guidance {
+                        CountryBanner(guidance: guidance, home: home, onHome: { pickedHome = $0 }, guide: guide, startsOpen: Self.bannerStartsOpen)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 6)
                             .padding(.bottom, 8)
                     }
 
@@ -75,7 +110,30 @@ struct ResultsSheet: View {
             }
         }
         .tint(Palette.action)
+        .fullScreenCover(isPresented: $counterOpen) {
+            if let card = guide?.card {
+                CounterCard(card: card, initialFormat: Self.counterFormat) { counterOpen = false }
+                    .environment(\.texts, texts)
+            }
+        }
+        #if DEBUG
+        .task {
+            // `-banner open`: the banner's details are brought into view; `-counter <format>`: the card opens by itself.
+            guard Self.counterFormat != nil || Self.bannerStartsOpen else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            if Self.bannerStartsOpen, abroad { scrollTarget = "banner-sources" }
+            if Self.counterFormat != nil, guide?.card != nil { counterOpen = true }
+        }
+        #endif
     }
+
+    #if DEBUG
+    private static var counterFormat: Guidance.Format? { DebugOptions.value("counter").flatMap(Guidance.Format.init(rawValue:)) }
+    private static var bannerStartsOpen: Bool { DebugOptions.value("banner") == "open" }
+    #else
+    private static let counterFormat: Guidance.Format? = nil
+    private static let bannerStartsOpen = false
+    #endif
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {

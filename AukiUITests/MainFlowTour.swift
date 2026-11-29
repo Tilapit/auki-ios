@@ -22,7 +22,8 @@ final class MainFlowTour: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 60.1689, longitude: 24.9316))
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(fi)", "-detent", "medium"]
+        // A prescription from Finland: at home in Kamppi, abroad in Riga, whatever the simulator's region.
+        app.launchArguments = ["-AppleLanguages", "(fi)", "-detent", "medium", "-home", "FI"]
         app.launch()
 
         // The first window: one sentence, two ways.

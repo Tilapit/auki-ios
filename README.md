@@ -28,6 +28,11 @@ Nothing in it is staged: real data, Apple's walking times, the real clock.
 - **Ehditkö**, "will you make it": when the pharmacy that leads closes within the hour, the card shows when you would be there, when it closes and the minutes to spare; when the walk would end too late, it says so and offers the next one open.
 - **A pharmacy's sheet**, as a place card in Apple's Maps: its status, the week's opening hours as the web groups them, what OpenStreetMap knows of it, "Soita" and "Reitti Apple Kartoissa".
 - **Old hours, said plainly:** where a pharmacy's hours were last checked more than a year ago, the card and its sheet say so under the status, "Aukioloajat tarkistettu syyskuussa 2023. Varmista soittamalla.", with the call in the sentence. The web's rule.
+- **A prescription from another country**, as on the web: wherever the pharmacy that leads is in another country than the prescription, a section of the results, "Resepti kotimaasta?" / "Prescription from home?".
+  - The prescription's country is the device's region, shown in one control that changes it. Nobody is asked. A country picked there is kept on the phone, and it is never sent anywhere.
+  - Two answers in one sentence each, the electronic and the paper prescription, as the official pages say them. Under them, the research trip's line for that country, with prescriptions from Finland, and behind "Lisätiedot ja lähteet" the conditions and every source with its date.
+  - **"Näytä apteekissa"** opens the card to show at the counter. It fills the screen, in the pharmacy's language with English under it, and is light also in dark mode. It keeps the screen on while it is open, and says on its face when no native speaker has reviewed the translation ("Käännös tarkistamatta").
+  - Every sentence of it is the web's: the app reads `Shared/guidance.json`, which the web writes from its country data.
 - Finnish first, then English, as the phone's language says.
 
 Not here yet: see "What is still left out" below.
@@ -42,34 +47,36 @@ Auki/
   App/                    the entry, the palette (the web's tokens), the clock, the few numbers
   Core/                   the tile contract and the time logic, pure:
                           Tiles, TileFile, Search, HoursStatus, Zone, Geo, Ehditko, Week, Walking, CheckedHours;
-                          and Handoff, the links a pharmacy's sheet leads to
+                          Handoff, the links a pharmacy's sheet leads to; Guidance, the prescription banner's
+                          answers and the counter card's lines, read from Shared/guidance.json
   Data/                   TileStore (the data host), Locator (the device's position, once),
                           AppleWalking (the walking times, from Apple), PlaceFinder (a place by its name)
   Model/                  SearchModel (the one flow), Listing (what leads at a given moment)
   Text/                   Texts (every string, Finnish and English side by side), Format
   Views/                  the first window, the place search, the results (map and sheet), a pharmacy's sheet,
-                          the problem view
+                          the problem view, the prescription banner (CountryBanner), the counter card
   Resources/              the icon, the accent colour, the location question in English
 AukiTests/                the tests
-AukiUITests/              a finger on a pharmacy's sheet and on the place search, in the Simulator: a scheme of its own, run on demand
-Shared/                   copied from the web app's repository: the test vectors and the product's name
+AukiUITests/              a finger on a pharmacy's sheet, the place search and the counter card, in the Simulator: a scheme of its own, run on demand
+Shared/                   copied from the web app's repository: the test vectors, the product's name, and the
+                          prescription guidance (guidance.json), which goes into the app
 scripts/refresh-shared.sh copies them again
 scripts/record-tour.sh    records the video of the main flow
 docs/                     the video, and the figures of the pull requests
 DESIGN-LOG.md             the design decisions made here; the earlier ones are in the web app's
 ```
 
-New files in `Auki/`, `AukiTests/` and `AukiUITests/` belong to their target without a change to the project file: all three are folders Xcode keeps in step with the disk. A new vector file is the exception: it is listed by name, in the group "Shared with the web".
+New files in `Auki/`, `AukiTests/` and `AukiUITests/` belong to their target without a change to the project file: all three are folders Xcode keeps in step with the disk. A new vector file is the exception: it is listed by name, in the group "Shared with the web". So is `Shared/guidance.json`, which is a resource of the app, not of the tests.
 
 Comments in the code name files of the web app's repository: `PLAN.md` and its sections, `docs/tiles.md` (the tile contract), `lib/…`, `tests/vectors/`. Those are in [Tilapit/auki](https://github.com/Tilapit/auki).
 
 ## Shared with the web app
 
-The web app and this one must agree on how a tile is read, which squares a search asks for, what is open at a given instant, how the week is grouped and when "ehditkö" says you make it. The web writes those cases from its own code into `tests/vectors/` (`npm run vectors`), and this app is tested against the same files: `Shared/vectors/` holds copies of them, and `Shared/brand.ts` a copy of the web's `lib/brand.ts`, the product's name. `Shared/README.md` names the web's commit they come from.
+The web app and this one must agree on how a tile is read, which squares a search asks for, what is open at a given instant, how the week is grouped and when "ehditkö" says you make it. The web writes those cases from its own code into `tests/vectors/` (`npm run vectors`), and this app is tested against the same files: `Shared/vectors/` holds copies of them, and `Shared/brand.ts` a copy of the web's `lib/brand.ts`, the product's name. `Shared/guidance.json` is the web's `data/countries/guidance.json`, which `npm run guidance` writes from its `data/countries/`: what the prescription banner and the counter card say for every pair of countries. The app reads it as it is. `Shared/README.md` names the web's commit they come from.
 
 When the web's time or tile logic changes:
 
-1. In the web app: change its code, run `npm run vectors`, commit.
+1. In the web app: change its code, run `npm run vectors` (and `npm run guidance` after a change to `data/countries/`), commit.
 2. Here: `scripts/refresh-shared.sh` copies the files from the web's `main` on GitHub. `scripts/refresh-shared.sh <commit>` takes them from that commit, and `scripts/refresh-shared.sh ~/auki` from a checkout on this Mac as it is on disk, before it is committed.
 3. Run the tests. Where they fail, make the Swift agree with the web, never the other way round.
 4. A new vector file needs one more step, and the script warns about it: add it to the project, in the group "Shared with the web" and to the test target's resources, under an identifier no other object of `project.pbxproj` has.
@@ -91,9 +98,10 @@ xcodebuild test -project Auki.xcodeproj -scheme Auki -destination 'platform=iOS 
 
 Another simulator works as well: `xcrun simctl list devices available` lists them. If no simulator runtime is installed (`xcrun simctl list runtimes` prints none): `xcodebuild -runFirstLaunch`, then `xcodebuild -downloadPlatform iOS`.
 
-112 tests, in Swift Testing:
+121 tests, in Swift Testing:
 
-- **The shared vectors.** The project copies `Shared/vectors/*.json` into the test bundle as they are, so both apps are checked against the same bytes: `zone.json`, `tiles.json`, `status.json`, `search.json`, `tile-file.json`, `ehditko.json`, `week.json`. Distances to within 0.5 %, everything else exactly.
+- **The shared vectors.** The project copies `Shared/vectors/*.json` into the test bundle as they are, so both apps are checked against the same bytes: `zone.json`, `tiles.json`, `status.json`, `search.json`, `tile-file.json`, `ehditko.json`, `week.json`, `guidance.json`. Distances to within 0.5 %, everything else exactly.
+- **The prescription guidance, the same in both apps.** For 160 pairs of countries, the web's own answer (`guideFor`) is in `vectors/guidance.json`, and the app's answer from `Shared/guidance.json` in its bundle must equal it: both sentences in both languages, their statuses, notes and sources, the research trip's line, and the counter card's lines word for word. Nothing at home, outside the coverage or without a home country; a country the list doesn't have answers as one outside it. The device's region is the home country until one is picked; a region that is no country is none.
 - **The week in a pharmacy's sheet**, as it is printed in both languages: "Ma–pe 8.00–21.00", "To, su suljettu", "Every day open 24 hours". Each expected line is the one the web's own test expects for the same hours.
 - **The links of the sheet**, with the web's own cases: the route link carries the pharmacy's position and nothing else, a call dials the number without its spaces, an email link carries one address and nothing more, and what is not a web address is not shown as one.
 - **The texts and the formats**, in both languages: "klo 21", "klo 20.45", "1,1 km", the non-breaking spaces, "midnight". The distances are compared with what the web's `lib/format.ts` prints for the same metres.
@@ -119,9 +127,9 @@ xcrun simctl privacy "iPhone 17" grant location io.github.tilapit.auki
 xcodebuild test -project Auki.xcodeproj -scheme AukiUITests -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-Eight tests, under two minutes: a row, the card's button and a marker open a pharmacy's sheet at half the screen with the picked marker in view above it; a pull down closes it; a finger on its content moves the sheet before anything scrolls; another marker pressed while it is up changes the pharmacy; "Näytä kartalla" brings it down from fully up, and the close button closes it. And the place search: "Kamppi" typed and submitted leads to its results, which say they are from Kamppi, and from them the search opens and "Takaisin" returns.
+Nine tests, under three minutes: a row, the card's button and a marker open a pharmacy's sheet at half the screen with the picked marker in view above it; a pull down closes it; a finger on its content moves the sheet before anything scrolls; another marker pressed while it is up changes the pharmacy; "Näytä kartalla" brings it down from fully up, and the close button closes it. And the place search: "Kamppi" typed and submitted leads to its results, which say they are from Kamppi, and from them the search opens and "Takaisin" returns. And the counter card: with the device's region in the United States, the banner says "Muu maa" without asking and offers no card in Finland; Austria picked in its one control changes the answer and brings "Näytä apteekissa", whose card covers the screen with English under the lines, keeps the screen on and closes; the pick is still there after a new launch.
 
-They are not part of the command above, and not for every change: the app under test is the real one, standing in Kamppi, so they need the network and read whatever the data host holds that day. Run them after a change to the sheets, the map or the place search. They press nothing that leaves the app: not the route, not the call. The place search asks Apple's search for one name.
+They are not part of the command above, and not for every change: the app under test is the real one, standing in Kamppi with a prescription from Finland (`-home FI`, so that no banner stands between the card and the list whatever the simulator's region), so they need the network and read whatever the data host holds that day. Run them after a change to the sheets, the map, the place search or the banner. They press nothing that leaves the app: not the route, not the call. The place search asks Apple's search for one name.
 
 ## On your own iPhone, with a free Apple ID
 
@@ -162,6 +170,7 @@ xcrun simctl io "iPhone 17" screenshot shot.png
 - `-problem denied|unavailable|timeout|offline|failed|none|notCovered`: that view.
 - `-walking off`: Apple is asked nothing, as when its walking times don't come in time: the list is by straight line.
 - `-place Kamppi`: the place search opens and looks the name up, as if it had been typed and submitted; `-place ""` only opens it. `-problem denied` shows the place search with its note, as the flow does.
+- `-home DE`: the prescription is from that country, as if it had been picked in the banner (`XX` for another country; `-home ""` forgets the pick). `-banner open`: the banner's details and sources open and in view. `-counter ePrescription|paper|doctorSends`: the counter card opens by itself on that format. With `xcrun simctl location "iPhone 17" set 59.4372,24.7454` the app stands in Tallinn: `-home FI` there shows the banner and an Estonian card that says its translation is unreviewed.
 - `-AppleLanguages "(en)"`: English, for the app's own texts. The system's location question follows the simulator's language, not this argument.
 - `xcrun simctl privacy "iPhone 17" reset location io.github.tilapit.auki` brings the location question back. It stays on screen until it is answered by hand or the simulator is restarted.
 
@@ -176,6 +185,7 @@ Don't open Apple's own Maps app in the same simulator: its permission questions 
   - the part of the map that is on screen, as any app with an Apple map sends it;
   - **the walking times**: for each of the nearest twenty pharmacies, a request for the walking route (`MKDirections`, `calculate`) from the position, rounded to about a metre, to the pharmacy's position. The answer gives the time, the distance and the line the map draws as the route. This is the one request that carries the position. The answers are kept in memory for ten minutes, so a search again within 30 m sends nothing. From a searched place, the position is the place's.
   - **a place's name**, as typed, when "Hae" is pressed (`MKLocalSearch`): nothing else with it, and not the device's position.
+- **Nothing for the prescription banner and the counter card.** Their texts are in the app (`Shared/guidance.json`). The prescription's country, the device's region or the one picked, is kept on the phone and goes nowhere.
 - Apple is the app's one third party, as the map tile host and openrouteservice are the web app's. There is no server of ours: nothing goes to the web app's server, and there are no analytics.
 
 What leaves the app only when a button in a pharmacy's sheet is pressed:
@@ -186,7 +196,7 @@ What leaves the app only when a button in a pharmacy's sheet is pressed:
 
 ## What is still left out
 
-Medicine availability, a hand-off to Google Maps. iPhone only, upright only: an iPad runs it as an iPhone app. Also not here yet: "Ei varastossa? Seuraava auki", the prescription banner and the counter card abroad, the notice near the edge of the coverage, offline use, and a refresh that follows a walk (the blue dot follows it; the list is refreshed with the button).
+Medicine availability, a hand-off to Google Maps. iPhone only, upright only: an iPad runs it as an iPhone app. Also not here yet: "Ei varastossa? Seuraava auki", the way the web's footer offers to show the prescription banner at home too, the notice near the edge of the coverage, offline use, and a refresh that follows a walk (the blue dot follows it; the list is refreshed with the button).
 
 The web shows the first ten of the list and the iOS app all twenty: with walking times, the rows past the tenth are in walking order among the twenty, and a pharmacy just beyond them by straight line could be nearer on foot.
 

@@ -3,6 +3,8 @@
 # Shared/README.md which commit of the web app's repository they come from:
 #   - the test vectors, the web's tests/vectors/*.json (written there by `npm run vectors`)
 #   - the product's name, the web's lib/brand.ts
+#   - the prescription guidance, the web's data/countries/guidance.json (written there by
+#     `npm run guidance`): what the "Resepti kotimaasta?" banner and the counter card show
 #
 #   scripts/refresh-shared.sh             from the main branch of github.com/Tilapit/auki
 #   scripts/refresh-shared.sh <commit>    from that commit (all 40 characters), branch or tag there
@@ -29,7 +31,8 @@ if [ -d "$FROM" ]; then
   date=$(git -C "$src" log -1 --format=%cs HEAD)
   cp "$src"/tests/vectors/*.json "$work/vectors/"
   cp "$src/lib/brand.ts" "$work/brand.ts"
-  if [ -n "$(git -C "$src" status --porcelain -- tests/vectors lib/brand.ts)" ]; then
+  cp "$src/data/countries/guidance.json" "$work/guidance.json"
+  if [ -n "$(git -C "$src" status --porcelain -- tests/vectors lib/brand.ts data/countries/guidance.json)" ]; then
     extra=" plus changes not yet committed there"
   else
     extra=""
@@ -46,6 +49,8 @@ else
     git -C "$work/repo" show "FETCH_HEAD:$path" > "$work/vectors/$(basename "$path")"
   done
   git -C "$work/repo" show FETCH_HEAD:lib/brand.ts > "$work/brand.ts"
+  git -C "$work/repo" show FETCH_HEAD:data/countries/guidance.json > "$work/guidance.json" ||
+    { echo "$FROM has no data/countries/guidance.json: it is from before the web wrote one (npm run guidance)" >&2; exit 1; }
   extra=""
 fi
 
@@ -55,6 +60,7 @@ rm -rf "$SHARED/vectors"
 mkdir -p "$SHARED/vectors"
 cp "$work"/vectors/*.json "$SHARED/vectors/"
 cp "$work/brand.ts" "$SHARED/brand.ts"
+cp "$work/guidance.json" "$SHARED/guidance.json"
 
 short=$(printf %s "$sha" | cut -c1-7)
 cat > "$SHARED/README.md" <<EOF
@@ -64,8 +70,9 @@ Copies of files from the web app's repository, [Tilapit/auki]($WEB), at commit [
 
 - \`vectors/*.json\`: its \`tests/vectors/\`, the cases both apps must agree on, written by \`npm run vectors\` from the web's own code. The test target reads them as they are.
 - \`brand.ts\`: its \`lib/brand.ts\`, the product's name. A test holds \`Brand.xcconfig\` equal to it.
+- \`guidance.json\`: its \`data/countries/guidance.json\`, written by \`npm run guidance\` from its \`data/countries/\`: the answers of every pair of countries for a prescription from one at a pharmacy in the other, the sources with their dates, the research trip's lines, and the counter card's lines with their \`reviewed\` flags. The app reads it from its bundle; \`vectors/guidance.json\` holds the web's own answers for 160 pairs, and the tests hold the app's equal to them.
 
-Don't edit them here: change the web's code, run \`npm run vectors\` there, then \`scripts/refresh-shared.sh\` here (README.md, "Shared with the web app").
+Don't edit them here: change the web's code, run \`npm run vectors\` (and \`npm run guidance\`) there, then \`scripts/refresh-shared.sh\` here (README.md, "Shared with the web app").
 EOF
 
 # A vector file the project doesn't list never reaches the test bundle: say so.
