@@ -40,6 +40,8 @@ struct Texts: Sendable {
             (pick("Ei verkkoyhteyttä", "You're offline"), pick("Paikan haku tarvitsee yhteyden. Yritä uudelleen, kun yhteys palaa.", "Place search needs a connection. Try again when it returns."))
         case .failed:
             (pick("Paikan haku ei onnistunut juuri nyt", "Couldn't search for the place right now"), pick("Vika on palvelussa, ei laitteessasi. Yritä hetken päästä uudelleen.", "The fault is in the service, not your device. Try again in a moment."))
+        case .timedOut:
+            (pick("Haku ei vastannut ajoissa", "The search didn't answer in time"), pick("Yhteys voi olla hidas. Yritä uudelleen.", "The connection may be slow. Try again."))
         case .idle, .finding:
             nil
         }

@@ -77,6 +77,97 @@ struct PlaceSearchTests {
         #expect(Texts(.fi).lookupNote(failed.lookup)?.title == "Paikan haku ei onnistunut juuri nyt")
     }
 
+    /// Never answers the first times it is asked, and can't be called off; then answers as it is told.
+    final class SlowFinder: PlaceFinding, @unchecked Sendable {
+        private let lock = NSLock()
+        private var silent: Int
+        private let answer: PlaceFinder.Answer
+        private var names: [String] = []
+
+        init(silentFor times: Int, then answer: PlaceFinder.Answer) {
+            silent = times
+            self.answer = answer
+        }
+
+        var asked: [String] { lock.withLock { names } }
+
+        func place(named query: String) async -> PlaceFinder.Answer {
+            let hangs = lock.withLock {
+                names.append(query)
+                silent -= 1
+                return silent >= 0
+            }
+            if hangs { await Stubborn.never() }
+            return answer
+        }
+    }
+
+    @Test func aSearchThatDoesNotAnswerIsGivenUpOnTimeAndSaysSo() async {
+        let noon = walking.noon
+        let finder = SlowFinder(silentFor: 1, then: .found(kamppi))
+        let model = SearchModel(store: walking.store(), walking: WalkingSearchTests.Source([.noRoute, .noRoute, .noRoute]), places: finder, placeLimit: 0.2, clock: { noon })
+        model.openPlaceSearch()
+        let started = ContinuousClock.now
+        await model.searchPlace("Stockholm")
+
+        // "Haetaan paikkaa…" doesn't stand there for good.
+        #expect(started.duration(to: .now) < .seconds(30))
+        #expect(model.phase == .place(nil))
+        #expect(model.lookup == .timedOut("Stockholm"))
+        #expect(Texts(.fi).lookupNote(model.lookup)?.title == "Haku ei vastannut ajoissa")
+        #expect(Texts(.fi).lookupNote(model.lookup)?.body == "Yhteys voi olla hidas. Yritä uudelleen.")
+        #expect(Texts(.en).lookupNote(model.lookup)?.title == "The search didn't answer in time")
+        #expect(model.place == nil)
+
+        // "Yritä uudelleen": the same name again, and this time Apple answers.
+        await model.searchPlace("Stockholm")
+        #expect(finder.asked == ["Stockholm", "Stockholm"])
+        #expect(model.phase == .results)
+        #expect(model.place == kamppi)
+        #expect(model.lookup == .idle)
+    }
+
+    @Test func theTimeCoversThePharmaciesAroundThePlaceAndWhatComesLateIsDropped() async throws {
+        // The place is found at once; the data host answers after half a second, and the search is given a fifth.
+        let noon = walking.noon
+        let home = Tiles.tile(of: walking.stores.position)
+        let host = TileStoreTests.Host([
+            Tiles.indexPath: walking.stores.index(grid: ["ccc", "cdc", "ccc"], x0: home.x - 1, y0: home.y - 1),
+            Tiles.path(home): walking.stores.tile(home, rows: [#"["n1",60.1692,24.9320,"Ensimmäinen","Kampinkuja 2",0,0,0]"#]),
+        ])
+        let slow: TileStore.Fetch = { url in
+            await Stubborn.after(0.5)
+            return try await host.fetch(url)
+        }
+        let model = SearchModel(
+            store: TileStore(origin: walking.stores.origin, fetch: slow), walking: WalkingSearchTests.Source([.noRoute]),
+            places: Finder(.found(kamppi)), placeLimit: 0.2, clock: { noon }
+        )
+        model.openPlaceSearch()
+        await model.searchPlace("Kamppi")
+        #expect(model.lookup == .timedOut("Kamppi"))
+        #expect(model.phase == .place(nil))
+
+        // The data host's answer comes now, to a search that was given up: nothing of it goes on screen.
+        try await Task.sleep(for: .seconds(1.5))
+        #expect(model.phase == .place(nil))
+        #expect(model.lookup == .timedOut("Kamppi"))
+        #expect(model.found.isEmpty)
+        #expect(model.place == nil)
+        #expect(!model.searchedByName)
+    }
+
+    @Test func aTownOfTheNameComesBeforeAnotherPlaceOfTheName() {
+        // "Lissabon", as Apple answered it on 30 Nov 2026: a place in Simo first, the capital second.
+        #expect(PlaceFinder.choice(among: [(name: "Lissabon", town: "Simo"), (name: "Lissabon", town: "Lissabon")]) == 1)
+        // A district, a street, a station: the first of what Apple gives, as before.
+        #expect(PlaceFinder.choice(among: [(name: "Kamppi", town: "Helsinki")]) == 0)
+        #expect(PlaceFinder.choice(among: [(name: "Rautatieasema", town: "Helsinki"), (name: "Rautatieasema", town: "Tampere")]) == 0)
+        #expect(PlaceFinder.choice(among: [(name: "Riika", town: "RIIKA"), (name: "Riika", town: "Riika")]) == 0)
+        #expect(PlaceFinder.choice(among: [(name: nil, town: nil)]) == 0)
+        #expect(PlaceFinder.choice(among: []) == nil)
+    }
+
     @Test func nothingIsAskedForAnEmptyName() async {
         let finder = Finder(.found(kamppi))
         let model = model(finder)

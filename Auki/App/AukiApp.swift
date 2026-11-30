@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct AukiApp: App {
     #if DEBUG
-    @State private var model = SearchModel(walking: DebugOptions.walking)
+    @State private var model = SearchModel(walking: DebugOptions.walking, walkingWait: DebugOptions.walkingWait)
     #else
     @State private var model = SearchModel()
     #endif

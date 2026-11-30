@@ -34,22 +34,32 @@ struct AppleWalking: WalkingSource {
         request.destination = item(at: to)
         request.transportType = .walking
         let directions = Directions(MKDirections(request: request))
-        do {
-            let response = try await withTaskCancellationHandler {
-                try await directions.value.calculate()
-            } onCancel: {
-                directions.value.cancel()
+        // Apple's request, called off while it is on its way, never answers: its handler is not
+        // called, and `try await calculate()` never returns (measured, DESIGN-LOG.md 30 Nov 2026).
+        // So the one who waits is answered here, once: by Apple, or at the moment of calling off.
+        let once = Once<Walking.Answer>()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                once.wait(continuation)
+                guard !Task.isCancelled else { return once.resume(.unknown) }
+                directions.value.calculate { response, error in once.resume(answer(response, error)) }
             }
-            guard let route = response.routes.first else { return .noRoute }
-            return .walk(Walk(meters: route.distance, seconds: route.expectedTravelTime, path: points(of: route.polyline)))
-        } catch let error as MKError where error.code == .directionsNotFound {
-            return .noRoute
-        } catch {
-            #if DEBUG
-            log.debug("walking: no answer, \(String(describing: error), privacy: .public)")
-            #endif
-            return .unknown
+        } onCancel: {
+            once.resume(.unknown)
+            directions.value.cancel()
         }
+    }
+
+    private static func answer(_ response: MKDirections.Response?, _ error: Error?) -> Walking.Answer {
+        if let route = response?.routes.first {
+            return .walk(Walk(meters: route.distance, seconds: route.expectedTravelTime, path: points(of: route.polyline)))
+        }
+        if response != nil { return .noRoute }
+        if let error = error as? MKError, error.code == .directionsNotFound { return .noRoute }
+        #if DEBUG
+        log.debug("walking: no answer, \(String(describing: error), privacy: .public)")
+        #endif
+        return .unknown
     }
 
     private static func points(of line: MKPolyline) -> [LatLon] {

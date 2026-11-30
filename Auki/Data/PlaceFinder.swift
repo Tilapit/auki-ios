@@ -31,9 +31,16 @@ struct PlaceFinder: PlaceFinding {
         request.naturalLanguageQuery = query
         // A town, a district, a street or an address, and places people name: a station, a square.
         request.resultTypes = [.address, .pointOfInterest]
+        let search = Search(MKLocalSearch(request: request))
         do {
-            let response = try await MKLocalSearch(request: request).start()
-            guard let item = response.mapItems.first, let place = Self.place(of: item, query: query) else { return .notFound }
+            // Called off, Apple's search ends at once with an error: `SearchModel` then drops the answer.
+            let response = try await withTaskCancellationHandler {
+                try await search.value.start()
+            } onCancel: {
+                search.value.cancel()
+            }
+            let items = response.mapItems
+            guard let index = Self.choice(among: items.map { (name: $0.name, town: Self.town(of: $0)) }), let place = Self.place(of: items[index], query: query) else { return .notFound }
             return .found(place)
         } catch let error as MKError where error.code == .placemarkNotFound {
             return .notFound
@@ -46,16 +53,40 @@ struct PlaceFinder: PlaceFinding {
         }
     }
 
+    /// `MKLocalSearch` is not marked as safe to share, and its `cancel()` is: the box lets the
+    /// cancellation handler reach it.
+    private final class Search: @unchecked Sendable {
+        let value: MKLocalSearch
+        init(_ value: MKLocalSearch) { self.value = value }
+    }
+
+    /// Which of the places Apple gives for a name: the first, unless one of them is a town of
+    /// its own name, which then comes before any other place of that name. "Lissabon" typed in
+    /// Finnish is first a place called Lissabon in Simo, Finland, and second the capital of
+    /// Portugal (measured 30 Nov 2026): the capital is meant.
+    static func choice(among places: [(name: String?, town: String?)]) -> Int? {
+        places.firstIndex { place in
+            guard let name = place.name, let town = place.town, !name.isEmpty else { return false }
+            return name.compare(town, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        } ?? places.indices.first
+    }
+
+    private static func town(of item: MKMapItem) -> String? {
+        if #available(iOS 26, *) {
+            item.addressRepresentations?.cityName
+        } else {
+            item.placemark.locality
+        }
+    }
+
     /// The place's own name, with the town after it when that says more: "Kamppi, Helsinki".
     private static func place(of item: MKMapItem, query: String) -> Place? {
         let coordinate: CLLocationCoordinate2D
-        let town: String?
+        let town = town(of: item)
         if #available(iOS 26, *) {
             coordinate = item.location.coordinate
-            town = item.addressRepresentations?.cityName
         } else {
             coordinate = item.placemark.coordinate
-            town = item.placemark.locality
         }
         guard CLLocationCoordinate2DIsValid(coordinate) else { return nil }
         let own = item.name ?? town ?? query
