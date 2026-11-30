@@ -40,20 +40,33 @@ struct PlaceSearchView: View {
                     .padding(.bottom, 16)
 
                 if let note = texts.lookupNote(model.lookup) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(note.title)
-                            .font(.headline)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(note.body)
-                            .font(.subheadline)
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(note.title)
+                                .font(.headline)
+                                .accessibilityAddTraits(.isHeader)
+                            Text(note.body)
+                                .font(.subheadline)
+                        }
+                        .foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("lookup-note")
+                        // A search that didn't answer: the same name again, in one press.
+                        if case .timedOut(let name) = model.lookup {
+                            Button {
+                                query = name
+                                Task { await model.searchPlace(name) }
+                            } label: {
+                                Text(texts.retry).frame(minHeight: 22)
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .accessibilityIdentifier("lookup-retry")
+                        }
                     }
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Palette.soonTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("lookup-note")
                     .padding(.bottom, 16)
                 }
 
@@ -101,13 +114,16 @@ struct PlaceSearchView: View {
         .onChange(of: model.lookup) { _, lookup in
             // The name being looked for, or not found, stays in the field: also when it came from elsewhere than the keyboard.
             switch lookup {
-            case .finding(let typed), .notFound(let typed): if query.isEmpty { query = typed }
+            case .finding(let typed), .notFound(let typed), .timedOut(let typed): if query.isEmpty { query = typed }
             default: break
             }
         }
         .onAppear {
-            // A name that wasn't found stays in the field.
-            if case .notFound(let typed) = model.lookup { query = typed }
+            // A name that wasn't found, or whose search didn't answer, stays in the field.
+            switch model.lookup {
+            case .notFound(let typed), .timedOut(let typed): query = typed
+            default: break
+            }
             // Opened by choice, the field is ready for typing. After a problem the note is read first.
             if problem == nil { fieldFocused = true }
         }

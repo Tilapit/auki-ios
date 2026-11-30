@@ -23,8 +23,12 @@ enum AppClock {
 /// - `-problem denied|unavailable|timeout|offline|failed|none|notCovered`: that view.
 /// - `-place <name>`: the place search opens and looks the name up, as if it had been typed and
 ///   submitted; `-place ""` only opens it. `-select` works after it too.
+/// - `-lookup timeout`: with `-place <name>`, nothing is looked up: the place search shows what
+///   it says when the search for that name didn't answer in time.
 /// - `-walking off`: Apple is asked nothing and no walking times come, as when they don't come
 ///   in time: the list is by straight line and says so.
+/// - `-walkingwait <seconds>`: how long the list waits for Apple's walking times, where it is
+///   a second and a half: with 0.05 they never come in time, as on a slow connection.
 /// - `-home <code>`: the country of the prescription is that one, as if it had been picked in the
 ///   banner ("DE", "XX" for another country); `-home ""` forgets the pick, and the device's region stands.
 /// - `-banner open`: the banner's details and sources start open, and are scrolled into view.
@@ -44,6 +48,11 @@ enum DebugOptions {
     /// Where the walking times come from: Apple, or with `-walking off` nowhere.
     static var walking: WalkingSource {
         value("walking") == "off" ? NoWalking() : AppleWalking()
+    }
+
+    /// How long the list waits for the walking times: `Walking.waitSeconds`, or what `-walkingwait` says.
+    static var walkingWait: Double {
+        value("walkingwait").flatMap(Double.init) ?? Walking.waitSeconds
     }
 
     /// Answers nothing that can be read, at once.
@@ -68,6 +77,7 @@ enum DebugOptions {
             return
         } else if let name = value("place") {
             model.openPlaceSearch()
+            if value("lookup") == "timeout" { return model.show(lookup: .timedOut(name)) }
             if !name.isEmpty { await model.searchPlace(name) }
         } else if has("autostart") {
             await model.search()

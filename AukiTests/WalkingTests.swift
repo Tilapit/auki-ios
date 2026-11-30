@@ -247,6 +247,28 @@ struct WalkingSearchTests {
         #expect(source.wasCancelled)
     }
 
+    /// As Apple's directions are: called off on their way, they never answer.
+    struct NeverAnswers: WalkingSource {
+        func walks(from position: LatLon, to destinations: [LatLon]) async -> [Walking.Answer] {
+            await Stubborn.never()
+            return []
+        }
+    }
+
+    @Test func walkingTimesThatNeverComeAndCanNotBeCalledOffLeaveTheStraightLineOnTime() async throws {
+        let noon = noon
+        let model = SearchModel(store: store(), walking: NeverAnswers(), walkingWait: 0.2, clock: { noon })
+        let started = ContinuousClock.now
+        try await model.find(from: stores.position)
+
+        // The search ends: before, it waited for the source to end, which this one never does.
+        #expect(started.duration(to: .now) < .seconds(30))
+        #expect(model.phase == .results)
+        #expect(model.found.map(\.pharmacy.id) == ["n1", "n2", "n3"])
+        #expect(model.walks == nil)
+        #expect(!model.listing(at: noon).onFoot)
+    }
+
     @Test func aSecondSearchFromAboutTheSamePlaceAsksAppleForNothing() async throws {
         let source = Source([.walk(Walk(meters: 1400, seconds: 1100)), .walk(Walk(meters: 900, seconds: 650)), .noRoute])
         let model = model(source)

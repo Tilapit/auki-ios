@@ -22,4 +22,9 @@ enum Config {
 
     /// How long the device is given to find a position.
     static let locationTimeoutSeconds = 15.0
+
+    /// How long a place search is given in all: the place by its name, and the pharmacies around
+    /// it. Both usually come within a second or two; after this the view says the search didn't
+    /// answer and offers to try again.
+    static let placeSearchSeconds = 15.0
 }

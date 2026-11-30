@@ -44,6 +44,8 @@ final class SearchModel {
         case notFound(String)
         case offline(String)
         case failed(String)
+        /// Neither the place nor the pharmacies around it came within the time the search is given.
+        case timedOut(String)
     }
 
     /// Where the position of the results came from: the device, or a searched place.
@@ -84,6 +86,7 @@ final class SearchModel {
     private let walking: WalkingSource
     private let walkingWait: Double
     private let places: PlaceFinding
+    private let placeLimit: Double
     /// Apple's answers by pharmacy id, in memory, for the next search from about the same place (`Walking.Remembered`).
     private var remembered: [String: Walking.Remembered] = [:]
     private let clock: @Sendable () -> Int
@@ -94,6 +97,7 @@ final class SearchModel {
         walking: WalkingSource = AppleWalking(),
         walkingWait: Double = Walking.waitSeconds,
         places: PlaceFinding = PlaceFinder(),
+        placeLimit: Double = Config.placeSearchSeconds,
         clock: @escaping @Sendable () -> Int = AppClock.now
     ) {
         self.store = store
@@ -101,6 +105,7 @@ final class SearchModel {
         self.walking = walking
         self.walkingWait = walkingWait
         self.places = places
+        self.placeLimit = placeLimit
         self.clock = clock
     }
 
@@ -179,30 +184,53 @@ final class SearchModel {
 
     /// Looks the name up when it is submitted, then the pharmacies around the place. A name that
     /// isn't found stays in the field, and the view says which name it looked for.
+    ///
+    /// The two together have `placeLimit` seconds. After that the view says the search didn't
+    /// answer and offers to try again: "Haetaan paikkaa…" never stands there for good. What the
+    /// search that was given up brings later is dropped.
     func searchPlace(_ typed: String) async {
         let query = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard case .place = phase, !query.isEmpty, !isFindingPlace, !isRefreshing else { return }
         lookup = .finding(query)
+        let attempt = Task { await self.lookUp(query) }
+        if let outcome = await Deadline.value(within: placeLimit, of: { await attempt.value }) {
+            lookup = outcome
+        } else {
+            attempt.cancel()
+            #if DEBUG
+            Self.placeLog.debug("place: given up after \(self.placeLimit) s")
+            #endif
+            // The results may have come at the very moment the time ran out: then they stand.
+            if case .place = phase { lookup = .timedOut(query) } else { lookup = .idle }
+        }
+    }
+
+    /// One search for a place and the pharmacies around it, and what the place search shows after it.
+    private func lookUp(_ query: String) async -> Lookup {
         let started = ContinuousClock.now
         let answer = await places.place(named: query)
+        // Given up meanwhile: nothing of it goes on screen.
+        guard !Task.isCancelled else { return .idle }
         #if DEBUG
         let word = switch answer { case .found: "found"; case .notFound: "not found"; case .offline: "offline"; case .failed: "failed" }
         Self.placeLog.debug("place: \(word, privacy: .public) after \(Self.ms(started.duration(to: .now))) ms")
         #endif
         switch answer {
         case .found(let place):
+            let before = way
             way = .place(place)
             await look(around: place)
+            if Task.isCancelled { way = before }
             #if DEBUG
             Self.placeLog.debug("place: results after \(Self.ms(started.duration(to: .now))) ms in all")
             #endif
-            lookup = .idle
+            return .idle
         case .notFound:
-            lookup = .notFound(query)
+            return .notFound(query)
         case .offline:
-            lookup = .offline(query)
+            return .offline(query)
         case .failed:
-            lookup = .failed(query)
+            return .failed(query)
         }
     }
 
@@ -211,11 +239,13 @@ final class SearchModel {
         do {
             try await find(from: place.position, place: place)
         } catch TileStore.Failure.offline {
-            phase = .problem(.offline)
+            if !Task.isCancelled { phase = .problem(.offline) }
         } catch is CancellationError {
-            if phase != .results { phase = .place(nil) }
+            // Called off: back in the place search, as it stands there.
+            if case .place = phase {} else if phase != .results { phase = .place(nil) }
         } catch {
-            phase = .problem(.failed)
+            // A search that was given up fails as called off, whatever its last request said.
+            if !Task.isCancelled { phase = .problem(.failed) }
         }
     }
 
@@ -228,7 +258,9 @@ final class SearchModel {
             nearest = try await store.nearest(to: position, count: Config.widerCount, radius: Config.widerRadius)
         }
         guard !nearest.isEmpty else {
-            phase = .problem(try await store.covers(position) ? .none : .notCovered)
+            let covered = try await store.covers(position)
+            try Task.checkCancellation()
+            phase = .problem(covered ? .none : .notCovered)
             return
         }
 
@@ -257,6 +289,8 @@ final class SearchModel {
             }.first
         }
 
+        // A search that was called off puts nothing on screen, however far it got.
+        try Task.checkCancellation()
         self.position = position
         positionIsApproximate = approximate
         self.place = place
@@ -277,6 +311,12 @@ final class SearchModel {
         default: phase = .problem(problem)
         }
     }
+
+    /// Debug builds only: the place search with what a lookup came to, without looking anything up.
+    func show(lookup: Lookup) {
+        phase = .place(nil)
+        self.lookup = lookup
+    }
     #endif
 
     func listing(at now: Int) -> Listing {
@@ -285,7 +325,7 @@ final class SearchModel {
 
     /// Walking times to the nearest twenty, from Apple. They have a second and a half: if they
     /// haven't all come by then, or Apple has no walking route to any of them, the answer is nil,
-    /// the list is shown by straight line and says so, and what comes later is dropped. Answers
+    /// the list is shown by straight line and says so, and what comes later is dropped (`Deadline`). Answers
     /// kept from a search a moment ago at about the same place are used again, not asked for.
     private func walks(from position: LatLon, to candidates: [Found]) async -> [String: Walk]? {
         let asked = Array(candidates.prefix(Walking.maxDestinations))
@@ -299,17 +339,9 @@ final class SearchModel {
             let destinations = missing.map { asked[$0].pharmacy.position }
             let source = walking
             let wait = walkingWait
-            let fresh: [Walking.Answer]? = await withTaskGroup(of: [Walking.Answer]?.self) { group in
-                group.addTask { await source.walks(from: from, to: destinations) }
-                group.addTask {
-                    try? await Task.sleep(for: .seconds(wait))
-                    return nil
-                }
-                // Whichever comes first: the answers, or the end of the wait. The other is called off.
-                let first = await group.next() ?? nil
-                group.cancelAll()
-                return first
-            }
+            // Whichever comes first: the answers, or the end of the wait. The wait ends on time
+            // whatever the source does: a task group here would wait for the source to end too.
+            let fresh = await Deadline.value(within: wait) { await source.walks(from: from, to: destinations) }
             for (offset, index) in missing.enumerated() {
                 let answer = fresh.flatMap { $0.indices.contains(offset) ? $0[offset] : nil } ?? .unknown
                 answers[index] = answer
