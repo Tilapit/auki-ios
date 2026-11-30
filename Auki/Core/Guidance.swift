@@ -102,6 +102,8 @@ struct Guidance: Decodable, Sendable {
     let phrases: [String: Phrases]
     /// Each home country's name in each card language, as the web's browser gives it.
     let names: [String: [String: String]]
+    /// What a pharmacy's details show by its country (`Details`). Nil with a file from before the web wrote it.
+    let details: Details?
 
     // MARK: The answer for a pair, in the web's shape
 
