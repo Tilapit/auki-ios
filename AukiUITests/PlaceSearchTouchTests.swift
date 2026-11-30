@@ -39,4 +39,26 @@ final class PlaceSearchTouchTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["results-place"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["results-place"].label.hasPrefix("Kamppi"))
     }
+
+    /// After a search that didn't answer in time: the note says so, the name is still in the
+    /// field, and "Yritä uudelleen" searches the same name again. (`-lookup timeout` puts the
+    /// note there without waiting the fifteen seconds; the press asks Apple's search for "Kamppi".)
+    func testAfterASearchThatDidNotAnswerOnePressTriesTheSameNameAgain() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-place", "Kamppi", "-lookup", "timeout", "-AppleLanguages", "(fi)", "-home", "FI"]
+        app.launch()
+
+        let note = app.descendants(matching: .any)["lookup-note"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        XCTAssertTrue(note.label.hasPrefix("Haku ei vastannut ajoissa"), note.label)
+        XCTAssertEqual(app.textFields["place-field"].value as? String, "Kamppi", "The name is still in the field")
+
+        let retry = app.buttons["lookup-retry"]
+        XCTAssertTrue(retry.isHittable)
+        XCTAssertEqual(retry.label, "Yritä uudelleen")
+        retry.tap()
+        XCTAssertTrue(app.staticTexts["results-title"].waitForExistence(timeout: 30), "No results came. The app needs the network.")
+        XCTAssertTrue(app.staticTexts["results-place"].label.hasPrefix("Kamppi"))
+    }
 }

@@ -121,7 +121,7 @@ struct PlaceSearchView: View {
         .onAppear {
             // A name that wasn't found, or whose search didn't answer, stays in the field.
             switch model.lookup {
-            case .notFound(let typed), .timedOut(let typed): query = typed
+            case .finding(let typed), .notFound(let typed), .timedOut(let typed): query = typed
             default: break
             }
             // Opened by choice, the field is ready for typing. After a problem the note is read first.
