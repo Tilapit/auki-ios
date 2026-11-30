@@ -1,6 +1,6 @@
 # Shared with the web app
 
-Copies of files from the web app's repository, [Tilapit/auki](https://github.com/Tilapit/auki), at commit [`341c773`](https://github.com/Tilapit/auki/commit/341c773528c550fba58900645ce219fb21080350) of 2026-11-30:
+Copies of files from the web app's repository, [Tilapit/auki](https://github.com/Tilapit/auki), at commit [`3ee6fe5`](https://github.com/Tilapit/auki/commit/3ee6fe572c018a28733c2893cfe16277d0b6fca6) of 2026-11-30:
 
 - `vectors/*.json`: its `tests/vectors/`, the cases both apps must agree on, written by `npm run vectors` from the web's own code. The test target reads them as they are.
 - `brand.ts`: its `lib/brand.ts`, the product's name. A test holds `Brand.xcconfig` equal to it.
