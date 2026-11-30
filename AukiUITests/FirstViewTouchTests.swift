@@ -33,7 +33,7 @@ final class FirstViewTouchTests: XCTestCase {
         XCTAssertTrue(others.isHittable, "The others are one row under the card")
         XCTAssertTrue(others.label.range(of: #"^(Muut lähellä|Lähimmät apteekit), \d+ apteekkia?$"#, options: .regularExpression) != nil, "The row says how many: \(others.label)")
         XCTAssertLessThan(card.frame.maxY, others.frame.maxY)
-        XCTAssertFalse(app.buttons.matching(identifier: "pharmacy-row").firstMatch.isHittable, "The list is not in the first view")
+        XCTAssertGreaterThan(app.buttons.matching(identifier: "pharmacy-row").firstMatch.frame.midY, screen.height, "The list is under the screen's edge, not in the first view")
 
         // The sheet starts lower than half the screen: the map has the larger part.
         let grabber = app.buttons["sheet-grabber"].firstMatch
@@ -52,14 +52,16 @@ final class FirstViewTouchTests: XCTestCase {
 
     func testAPressAnywhereOnTheCardOpensItsPharmacyInFull() throws {
         let card = app.buttons["lead-card"]
-        XCTAssertEqual(card.label.hasPrefix("Näytä tiedot: "), true, card.label)
+        // Read now: under a sheet that is fully up, the card is out of reach.
+        let label = card.label
+        XCTAssertTrue(label.hasPrefix("Näytä tiedot: "), label)
         // On the name, in the card's upper left, where no button of the card's own is.
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25)).tap()
         let name = app.staticTexts["pharmacy-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "A press on the card opens its pharmacy")
         settle()
         XCTAssertLessThan(name.frame.minY, screen.height * 0.25, "Fully up: the name is at \(name.frame.minY) of \(screen.height)")
-        XCTAssertTrue(card.label.hasSuffix(name.label), "It is the card's pharmacy: \(card.label) / \(name.label)")
+        XCTAssertTrue(label.hasSuffix(name.label), "It is the card's pharmacy: \(label) / \(name.label)")
 
         // Closed, the results are at the card again.
         app.buttons["close"].tap()
@@ -89,7 +91,7 @@ final class FirstViewTouchTests: XCTestCase {
         others.tap()
         settle()
         let row = app.buttons.matching(identifier: "pharmacy-row").firstMatch
-        XCTAssertTrue(row.isHittable, "A press on the row opens the list")
+        XCTAssertLessThan(row.frame.maxY, screen.height * 0.5, "A press on the row opens the list")
         let grabber = app.buttons["sheet-grabber"].firstMatch
         XCTAssertLessThan(grabber.frame.minY, screen.height * 0.2, "The sheet is fully up")
         XCTAssertEqual(grabber.label, "Näytä vähemmän")
@@ -98,7 +100,7 @@ final class FirstViewTouchTests: XCTestCase {
         settle()
         XCTAssertGreaterThan(grabber.frame.minY, screen.height * 0.5, "A press on the grabber brings the card back")
         XCTAssertEqual(grabber.label, "Näytä lisää")
-        XCTAssertFalse(row.isHittable)
+        XCTAssertGreaterThan(row.frame.midY, screen.height, "The list is under the screen's edge again")
         XCTAssertTrue(app.buttons["lead-card"].isHittable)
     }
 
@@ -116,6 +118,6 @@ final class FirstViewTouchTests: XCTestCase {
         low.press(forDuration: 0.1, thenDragTo: low.withOffset(CGVector(dx: 0, dy: -600)))
         settle()
         XCTAssertLessThan(grabber.frame.minY, screen.height * 0.2, "A long pull up opens the list")
-        XCTAssertTrue(app.buttons.matching(identifier: "pharmacy-row").firstMatch.isHittable)
+        XCTAssertLessThan(app.buttons.matching(identifier: "pharmacy-row").firstMatch.frame.maxY, screen.height * 0.6)
     }
 }
