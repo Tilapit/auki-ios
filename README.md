@@ -23,6 +23,7 @@ Nothing in it is staged: real data, Apple's walking times, the real clock.
 - **The first window:** "Näytä apteekit lähelläni" / "Show pharmacies near me", and "Hae paikan nimellä" / "Search by place name".
 - **Place search**, with MapKit's own search, when the name is submitted and never while it is typed: for when the position is refused or can't be had, or the user would rather name a place. What it finds leads to the same results, with the walking times from the place. Every location problem lands there, with a note that says what it was.
 - **The results:** an Apple map with a lit cross for each pharmacy, and a sheet over it with the one that leads (the nearest open one, or the one that opens first) and the list.
+  - A finger on the map pans and pinches it wherever it lands, on a marker too: the markers take no touch. A tap on a marker's disc picks its pharmacy; the map reads the tap.
 - **Walking times** from Apple's own directions, as the web has them from openrouteservice: the nearest twenty are asked about at once, the list waits at most a second and a half, then it is shown once, by walking time, and never reordered. Without them in time it is by straight line and says so.
 - **The walking route on the map**, as on the web: to the pharmacy picked, or with none picked to the nearest open one while a walk there still ends before it closes. It is drawn from the walking answer Apple already gave for that pharmacy, so it asks Apple for nothing more. A soft glow lies under its line, and a soft halo in the open green (amber when it closes soon) around the nearest open pharmacy's marker. The halo comes in once when the results appear; with Reduce Motion it is simply there. Nothing else on the map glows.
 - **Ehditkö**, "will you make it": when the pharmacy that leads closes within the hour, the card shows when you would be there, when it closes and the minutes to spare; when the walk would end too late, it says so and offers the next one open.
@@ -57,11 +58,13 @@ Auki/
                           the problem view, the prescription banner (CountryBanner), the counter card
   Resources/              the icon, the accent colour, the location question in English
 AukiTests/                the tests
-AukiUITests/              a finger on a pharmacy's sheet, the place search and the counter card, in the Simulator: a scheme of its own, run on demand
+AukiUITests/              a finger on the map, a pharmacy's sheet, the place search and the counter card, in the Simulator:
+                          a scheme of its own, run on demand; and the gestures for measuring on a real iPhone
 Shared/                   copied from the web app's repository: the test vectors, the product's name, and the
                           prescription guidance (guidance.json), which goes into the app
 scripts/refresh-shared.sh copies them again
 scripts/record-tour.sh    records the video of the main flow
+scripts/trace-gestures.sh measures the map and the sheet under a finger on a real iPhone (with hitches.py)
 docs/                     the video, and the figures of the pull requests
 DESIGN-LOG.md             the design decisions made here; the earlier ones are in the web app's
 ```
@@ -98,7 +101,7 @@ xcodebuild test -project Auki.xcodeproj -scheme Auki -destination 'platform=iOS 
 
 Another simulator works as well: `xcrun simctl list devices available` lists them. If no simulator runtime is installed (`xcrun simctl list runtimes` prints none): `xcodebuild -runFirstLaunch`, then `xcodebuild -downloadPlatform iOS`.
 
-121 tests, in Swift Testing:
+126 tests, in Swift Testing:
 
 - **The shared vectors.** The project copies `Shared/vectors/*.json` into the test bundle as they are, so both apps are checked against the same bytes: `zone.json`, `tiles.json`, `status.json`, `search.json`, `tile-file.json`, `ehditko.json`, `week.json`, `guidance.json`. Distances to within 0.5 %, everything else exactly.
 - **The prescription guidance, the same in both apps.** For 160 pairs of countries, the web's own answer (`guideFor`) is in `vectors/guidance.json`, and the app's answer from `Shared/guidance.json` in its bundle must equal it: both sentences in both languages, their statuses, notes and sources, the research trip's line, and the counter card's lines word for word. Nothing at home, outside the coverage or without a home country; a country the list doesn't have answers as one outside it. The device's region is the home country until one is picked; a region that is no country is none.
@@ -109,6 +112,7 @@ Another simulator works as well: `xcrun simctl list devices available` lists the
 - **What leads the list** at a given moment: the nearest open one, the farther open one only while it is open, the one that opens first, nothing from data that is too old.
 - **Walking times**, from a source the test answers, never Apple: answers that come in time order the list once; answers that come late are called off and leave the straight line; one answer that can't be read, or no walking route to any of them, leaves the straight line too; a walk is never shorter than the straight line at 5 km/h; a second search from about the same place asks for nothing. Ehditkö in the card: the timeline, too late, and the next one open, among the list or farther away.
 - **The route and the halo**: the route goes to the picked pharmacy whatever its status, or with none picked to the nearest open one while a walk there ends in time; there is none without walking times, beyond 3 km, or to a pharmacy Apple gave no line to, and no other is drawn instead. The line is joined to the position and to the pharmacy. It comes in the walking answers, asks for nothing of its own, and is kept with them. The halo marks the nearest open one, and comes in once, as the web's keyframes.
+- **A tap on the map**: it picks the pharmacy whose disc it is on, 30 points across, or 48 for the picked one with its ring; beside the disc, in the halo or on bare map it picks nothing; where discs overlap, the nearer middle, and of two as near the one drawn on top.
 - **Place search**, with a finder the test answers, never Apple: a place found leads to the same results, with the walking times from it; a name not found stays and the view names it; no connection and a failed search each say so; nothing is asked for an empty name; "Takaisin" leads where the search was opened from; "Päivitä" looks around the same place again without looking its name up again.
 - **The store**, against a data host the test answers: a search asks for `index.json` and for squares, and the position is in no address.
 - **The name**: `Brand.xcconfig` and the web's `lib/brand.ts` (`Shared/brand.ts`) name the product the same.
@@ -127,9 +131,30 @@ xcrun simctl privacy "iPhone 17" grant location io.github.tilapit.auki
 xcodebuild test -project Auki.xcodeproj -scheme AukiUITests -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-Nine tests, under three minutes: a row, the card's button and a marker open a pharmacy's sheet at half the screen with the picked marker in view above it; a pull down closes it; a finger on its content moves the sheet before anything scrolls; another marker pressed while it is up changes the pharmacy; "Näytä kartalla" brings it down from fully up, and the close button closes it. And the place search: "Kamppi" typed and submitted leads to its results, which say they are from Kamppi, and from them the search opens and "Takaisin" returns. And the counter card: with the device's region in the United States, the banner says "Muu maa" without asking and offers no card in Finland; Austria picked in its one control changes the answer and brings "Näytä apteekissa", whose card covers the screen with English under the lines, keeps the screen on and closes; the pick is still there after a new launch.
+Fifteen tests, in about four and a half minutes.
+- **The map** (`MapTouchTests`): a pinch with one finger on a marker zooms the map, apart and together, and opens no sheet; so does a pinch with both fingers on markers; a pan that begins on a marker moves the map, in all four directions, and so does one that begins on the dot of the device's position; a tap on a marker's disc opens its pharmacy's sheet, and a tap 20 points from its middle, beside the disc, opens nothing; the marker with the halo measures no more than the others, and a tap in the halo opens nothing.
+- **A pharmacy's sheet**: a row, the card's button and a marker open it at half the screen with the picked marker in view above it; a pull down closes it; a finger on its content moves the sheet before anything scrolls; another marker pressed while it is up changes the pharmacy; "Näytä kartalla" brings it down from fully up, and the close button closes it.
+- **The place search**: "Kamppi" typed and submitted leads to its results, which say they are from Kamppi, and from them the search opens and "Takaisin" returns.
+- **The counter card**: with the device's region in the United States, the banner says "Muu maa" without asking and offers no card in Finland; Austria picked in its one control changes the answer and brings "Näytä apteekissa", whose card covers the screen with English under the lines, keeps the screen on and closes; the pick is still there after a new launch.
+
+The map's tests put fingers where they want them, two at once: XCUITest's own pinch works around the middle of an element, and the map's middle is under the sheet. They are made with the classes XCUITest's own gestures are made of (`Touch`, in `AukiUITests/MapScreen.swift`), which are not public. Both fingers land at the same moment: made this way, a second finger that lands later zooms no map at all, not even a bare one, so that says nothing about the app.
 
 They are not part of the command above, and not for every change: the app under test is the real one, standing in Kamppi with a prescription from Finland (`-home FI`, so that no banner stands between the card and the list whatever the simulator's region), so they need the network and read whatever the data host holds that day. Run them after a change to the sheets, the map, the place search or the banner. They press nothing that leaves the app: not the route, not the call. The place search asks Apple's search for one name.
+
+### On a real iPhone
+
+How the map and the sheet feel can only be measured on a phone. With an iPhone connected by cable and unlocked, and the signing team in `Local.xcconfig` (below):
+
+```
+scripts/trace-gestures.sh probe      a pan from every point of a grid over the map and pinches on and off the markers: which touches did nothing
+scripts/trace-gestures.sh hitches    pans, pinches and sheet drags under XCTest's own hitch metric
+scripts/trace-gestures.sh before     the same gestures while xcrun xctrace records (Animation Hitches with the Time Profiler); hitches.py reads the hitches, gesture by gesture
+```
+
+The build is the release one, and the phone stands where it is, with the real data. What the recorder can and can't say (measured 30 Nov 2026, iPhone 15, iOS 26.6):
+- It finds the app on the phone neither by name nor by process id, so it records every process, and the hitches are read for the app alone.
+- Under it, the app's main thread twice stood still for about seven seconds in the middle of the pinches, with no work on it and none in the render server. Without the recorder the same pinches each took the same 2.3 s. So the recording says nothing reliable about pinches; the hitch metric, which runs without it, does.
+- The SwiftUI template records no SwiftUI updates this way, nor when the recorder launches the app itself.
 
 ## On your own iPhone, with a free Apple ID
 

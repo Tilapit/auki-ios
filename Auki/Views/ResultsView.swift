@@ -148,47 +148,60 @@ private struct PharmacyMap: View {
 
     var body: some View {
         let haloed = RouteLine.halo(in: listing)
-        Map(position: $camera) {
-            // The walking route, under every marker: its glow first, then the line.
-            if let position = model.position, let target = RouteLine.target(in: listing, selectedID: model.selectedID), let path = target.walk?.path {
-                let line = RouteLine.line(from: position, path: path, to: target.pharmacy.position).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
-                ForEach(RouteStroke.layers(dark: colorScheme == .dark)) { layer in
-                    MapPolyline(coordinates: line)
-                        .stroke(layer.color, style: StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round))
+        MapReader { proxy in
+            Map(position: $camera) {
+                // The walking route, under every marker: its glow first, then the line.
+                if let position = model.position, let target = RouteLine.target(in: listing, selectedID: model.selectedID), let path = target.walk?.path {
+                    let line = RouteLine.line(from: position, path: path, to: target.pharmacy.position).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+                    ForEach(RouteStroke.layers(dark: colorScheme == .dark)) { layer in
+                        MapPolyline(coordinates: line)
+                            .stroke(layer.color, style: StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round))
+                    }
                 }
-            }
-            UserAnnotation()
-            // A searched place is where the distances are measured from: not where the user is.
-            if let place = model.place {
-                Marker(place.name, systemImage: "mappin", coordinate: CLLocationCoordinate2D(latitude: place.position.lat, longitude: place.position.lon))
-                    .tint(Palette.action)
-            }
-            ForEach(markers) { row in
-                Annotation(row.pharmacy.name ?? texts.fallbackName, coordinate: CLLocationCoordinate2D(latitude: row.pharmacy.lat, longitude: row.pharmacy.lon), anchor: .center) {
-                    Button {
-                        onSelect(row)
-                    } label: {
+                UserAnnotation()
+                // A searched place is where the distances are measured from: not where the user is.
+                if let place = model.place {
+                    Marker(place.name, systemImage: "mappin", coordinate: CLLocationCoordinate2D(latitude: place.position.lat, longitude: place.position.lon))
+                        .tint(Palette.action)
+                }
+                ForEach(markers) { row in
+                    Annotation(row.pharmacy.name ?? texts.fallbackName, coordinate: CLLocationCoordinate2D(latitude: row.pharmacy.lat, longitude: row.pharmacy.lon), anchor: .center) {
                         MapMarker(kind: row.glyph, selected: row.id == model.selectedID)
+                            // To VoiceOver and Switch Control it is a button of its own, which picks the pharmacy.
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(row.pharmacy.name ?? texts.fallbackName), \(texts.status(row.status, zone: row.pharmacy.zone, now: now)), \(texts.travel(row).spoken)")
+                            .accessibilityAddTraits(row.id == model.selectedID ? [.isButton, .isSelected] : .isButton)
+                            .accessibilityIdentifier(row.id == model.selectedID ? "marker-picked" : "marker")
+                            .accessibilityAction { onSelect(row) }
+                            // The nearest open pharmacy's halo, behind its own marker, as the web's: MapKit
+                            // stacks annotations at one coordinate in no set order, so a halo of its own could lie over it.
+                            .background {
+                                if row.id == haloed?.id { Halo(soon: row.glyph == .soon, since: $haloSince) }
+                            }
+                            // No touch is the marker's: a finger that lands on one pans and pinches the
+                            // map as anywhere else, and a tap is read by the map, below (`MarkerPick`).
+                            .allowsHitTesting(false)
                     }
-                    .buttonStyle(.plain)
-                    // The nearest open pharmacy's halo, behind its own marker, as the web's: MapKit
-                    // stacks annotations at one coordinate in no set order, so a halo of its own could lie over it.
-                    .background {
-                        if row.id == haloed?.id { Halo(soon: row.glyph == .soon, since: $haloSince) }
-                    }
-                    .accessibilityLabel("\(row.pharmacy.name ?? texts.fallbackName), \(texts.status(row.status, zone: row.pharmacy.zone, now: now)), \(texts.travel(row).spoken)")
-                    .accessibilityAddTraits(row.id == model.selectedID ? .isSelected : [])
-                    .accessibilityIdentifier(row.id == model.selectedID ? "marker-picked" : "marker")
+                    .annotationTitles(row.id == model.selectedID ? .automatic : .hidden)
                 }
-                .annotationTitles(row.id == model.selectedID ? .automatic : .hidden)
             }
-        }
-        // Apple's own points of interest would put a second, unexplained set of pharmacy signs on the map.
-        .mapStyle(.standard(pointsOfInterest: .excludingAll))
-        .mapControls {
-            MapUserLocationButton()
-            MapCompass()
-            MapScaleView()
+            // Apple's own points of interest would put a second, unexplained set of pharmacy signs on the map.
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .mapControls {
+                MapUserLocationButton()
+                MapCompass()
+                MapScaleView()
+            }
+            // A tap on a marker's disc picks its pharmacy. The map reads the tap, so nothing lies over it to take a touch.
+            .onTapGesture { point in
+                let shown = markers.compactMap { row in
+                    proxy.convert(CLLocationCoordinate2D(latitude: row.pharmacy.lat, longitude: row.pharmacy.lon), to: .local).map {
+                        MarkerPick.Marker(id: row.id, centre: $0, selected: row.id == model.selectedID)
+                    }
+                }
+                if let id = MarkerPick.marker(at: point, among: shown), let row = markers.first(where: { $0.id == id }) { onSelect(row) }
+            }
+            .accessibilityLabel(texts.map)
         }
         .overlay(alignment: .topLeading) {
             // The pharmacies are OpenStreetMap's, whatever the map under them is.
@@ -200,8 +213,9 @@ private struct PharmacyMap: View {
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .padding(.leading, 12)
                 .padding(.top, 4)
+                // Drawn over the map, and no part of it: a finger on it is on the map.
+                .allowsHitTesting(false)
         }
-        .accessibilityLabel(texts.map)
     }
 
     /// Every pharmacy on screen. The open ones last, so they lie on top.
@@ -231,9 +245,8 @@ private struct MapMarker: View {
         .overlay {
             if selected { Circle().strokeBorder(Palette.action, lineWidth: 2.5).padding(-4) }
         }
-        // A finger needs more than thirty points.
+        // Laid out in 44 points, which is what VoiceOver's frame shows. No touch is taken here (`MarkerPick`).
         .frame(width: 44, height: 44)
-        .contentShape(Circle())
     }
 
     private var fill: Color {
