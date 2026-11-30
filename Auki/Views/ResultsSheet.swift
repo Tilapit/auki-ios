@@ -8,8 +8,10 @@ struct ResultsSheet: View {
     let now: Int
     /// True when the sheet is fully up, with the list in view.
     let expanded: Bool
-    /// Set when a pharmacy is picked on the map: the list scrolls to its row, once.
-    @Binding var scrollTarget: String?
+    /// The picked pharmacy: its row is marked.
+    let selectedID: String?
+    /// The pick the card is about: it comes after the pick itself, once the pharmacy's sheet covers this one.
+    let cardID: String?
     /// A row, a marker or the card's "Reitti": the pharmacy's sheet at half the screen, with the map above it.
     let onSelect: (Row) -> Void
     /// A press on a card: its pharmacy's details in full.
@@ -29,6 +31,8 @@ struct ResultsSheet: View {
     /// The country picked in the banner, kept on the device; empty while none has been picked.
     @AppStorage(HomeCountry.key) private var pickedHome = ""
     @State private var counterOpen = false
+    /// What to bring into view, once.
+    @State private var scrollTarget: String?
 
     private let guidance = Guidance.bundled
 
@@ -122,7 +126,8 @@ struct ResultsSheet: View {
                         .ends(.others)
 
                         ForEach(listing.isStale ? listing.rows : listing.others) { row in
-                            PharmacyRow(row: row, now: now, selected: row.id == model.selectedID) { onSelect(row) }
+                            PharmacyRow(row: row, now: now, selected: row.id == selectedID) { onSelect(row) }
+                                .equatable()
                                 .id(row.id)
                         }
                     }
@@ -133,8 +138,13 @@ struct ResultsSheet: View {
                         .padding(.bottom, 28)
                 }
                 .coordinateSpace(name: SheetEnds.space)
+                .id(Self.top)
             }
             .onPreferenceChange(SheetEnds.self) { ends in onMeasure(ends) }
+            // The card leads again, whatever the list was scrolled to: under the sheet that covers it, or with the way back.
+            .onChange(of: cardID) { proxy.scrollTo(Self.top, anchor: .top) }
+            // Down from the list: the sheet rests with the card in it, not with the row the list was scrolled to.
+            .onChange(of: expanded) { if !expanded { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(Self.top, anchor: .top) } } }
             .onChange(of: scrollTarget) { _, target in
                 guard let target else { return }
                 if reduceMotion {
@@ -147,6 +157,8 @@ struct ResultsSheet: View {
         }
     }
 
+    private static let top = "sheet-top"
+
     #if DEBUG
     private static var counterFormat: Guidance.Format? { DebugOptions.value("counter").flatMap(Guidance.Format.init(rawValue:)) }
     private static var bannerStartsOpen: Bool { DebugOptions.value("banner") == "open" }
@@ -158,7 +170,7 @@ struct ResultsSheet: View {
     /// The card: the nearest open pharmacy. When nothing nearby is open, the one that opens first, and 112.
     @ViewBuilder
     private var card: some View {
-        if let pick = listing.picked(model.selectedID) {
+        if let pick = listing.picked(cardID) {
             // A pharmacy the user picked stays on the card, with its route on the map, until another
             // is picked or the one press under it goes back to the nearest.
             VStack(alignment: .leading, spacing: 14) {
@@ -173,25 +185,38 @@ struct ResultsSheet: View {
             }
         } else if let lead = listing.lead {
             VStack(alignment: .leading, spacing: 14) {
-                LeadCard(label: texts.nearestOpen, row: lead, now: now, ehditko: listing.ehditko, selected: lead.id == model.selectedID, first: true, onOpen: { onOpen(lead) }) { onSelect(lead) }
+                LeadCard(label: texts.nearestOpen, row: lead, now: now, ehditko: listing.ehditko, selected: lead.id == selectedID, first: true, onOpen: { onOpen(lead) }) { onSelect(lead) }
                 // Too late for the one that is open: the next one a walk still reaches in time.
                 if case .tooLate = listing.ehditko, let next = listing.nextOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
-                    LeadCard(label: texts.nextOpen, row: next, now: now, checked: false, selected: next.id == model.selectedID, onOpen: { onOpen(next) }) { onSelect(next) }
+                    LeadCard(label: texts.nextOpen, row: next, now: now, checked: false, selected: next.id == selectedID, onOpen: { onOpen(next) }) { onSelect(next) }
                 }
                 if listing.leadIsFar, let first = listing.firstToOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
-                    LeadCard(label: texts.opensFirst, row: first, now: now, compact: true, selected: first.id == model.selectedID, onOpen: { onOpen(first) }) { onSelect(first) }
+                    LeadCard(label: texts.opensFirst, row: first, now: now, compact: true, selected: first.id == selectedID, onOpen: { onOpen(first) }) { onSelect(first) }
                 }
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 if let first = listing.firstToOpen {
-                    LeadCard(label: texts.opensFirst, row: first, now: now, selected: first.id == model.selectedID, first: true, onOpen: { onOpen(first) }) { onSelect(first) }
+                    LeadCard(label: texts.opensFirst, row: first, now: now, selected: first.id == selectedID, first: true, onOpen: { onOpen(first) }) { onSelect(first) }
                 }
                 EmergencyLink()
             }
         }
+    }
+}
+
+/// Drawn again only for what it shows: its actions lead to the same place whichever of them it holds.
+extension ResultsSheet: Equatable {
+    nonisolated static func == (a: ResultsSheet, b: ResultsSheet) -> Bool {
+        a.listing == b.listing && a.now == b.now && a.expanded == b.expanded && a.selectedID == b.selectedID && a.cardID == b.cardID
+    }
+}
+
+extension PharmacyRow: Equatable {
+    nonisolated static func == (a: PharmacyRow, b: PharmacyRow) -> Bool {
+        a.row == b.row && a.now == b.now && a.selected == b.selected
     }
 }
 

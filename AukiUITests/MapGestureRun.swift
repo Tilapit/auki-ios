@@ -306,4 +306,32 @@ final class MapGestureRun: XCTestCase {
         guard #available(iOS 26, *) else { throw XCTSkip("XCTHitchMetric needs iOS 26") }
         measure(metrics: [XCTHitchMetric(application: app)], options: once) { sheetDrags(by: grabber, height: height) }
     }
+
+    /// A pharmacy opened and closed, by its marker and by its close button, with the map above it.
+    func testHitchesOfOpeningAPharmacy() throws {
+        let screen = try read()
+        let marker = try XCTUnwrap(screen.markersInView(top: 140).first, "No marker shows above the sheet")
+        let onMarker = CGPoint(x: marker.frame.midX, y: marker.frame.midY)
+        // The close button's place, read once, so that reading it costs the app no frames in the measuring.
+        Touch.perform([[(onMarker, 0), (onMarker, 0.08)]])
+        pause(2)
+        XCTAssertTrue(app.buttons["close"].exists, "The marker opens its pharmacy")
+        let close = app.buttons["close"].frame
+        let onClose = CGPoint(x: close.midX, y: close.midY)
+        Touch.perform([[(onClose, 0), (onClose, 0.08)]])
+        pause(2)
+        let moved = (try read()).markers[marker.label] ?? marker.frame
+        let again = CGPoint(x: moved.midX, y: moved.midY)
+        guard #available(iOS 26, *) else { throw XCTSkip("XCTHitchMetric needs iOS 26") }
+        let options = XCTMeasureOptions()
+        options.iterationCount = 1
+        measure(metrics: [XCTHitchMetric(application: app), XCTCPUMetric(application: app)], options: options) {
+            for _ in 0..<6 {
+                Touch.perform([[(again, 0), (again, 0.08)]])
+                pause(1.4)
+                Touch.perform([[(onClose, 0), (onClose, 0.08)]])
+                pause(1.4)
+            }
+        }
+    }
 }

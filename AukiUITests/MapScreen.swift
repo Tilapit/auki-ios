@@ -72,6 +72,22 @@ struct MapScreen {
     }
 }
 
+/// The coming weekday afternoon at three in Helsinki, for the app's clock (`-now`): what is open in
+/// Kamppi, and so what the card holds and how tall it is, is then the same whatever the hour of
+/// the run. By night nothing nearby is open and the card is another one. The tiles hold eight
+/// days of hours.
+enum Afternoon {
+    static var arguments: [String] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Helsinki")!
+        var moment = Date()
+        repeat {
+            moment = calendar.nextDate(after: moment, matching: DateComponents(hour: 15, minute: 0), matchingPolicy: .nextTime)!
+        } while calendar.isDateInWeekend(moment)
+        return ["-now", String(Int(moment.timeIntervalSince1970))]
+    }
+}
+
 /// Fingers at given points of the screen, one or several at once. XCUITest's own gestures press
 /// one finger at a point, or pinch around the middle of an element, and the map's middle is
 /// under the sheet: so this builds the touches with the classes XCUITest's own gestures are made

@@ -13,7 +13,7 @@ final class PickedPharmacyTouchTests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 60.1689, longitude: 24.9316))
         app = XCUIApplication()
-        app.launchArguments = ["-autostart", "-AppleLanguages", "(fi)", "-home", "FI"]
+        app.launchArguments = ["-autostart", "-AppleLanguages", "(fi)", "-home", "FI"] + Afternoon.arguments
         app.launch()
         XCTAssertTrue(app.staticTexts["results-title"].waitForExistence(timeout: 30), "No results came. The app needs the location permission and the network.")
         settle(2)

@@ -76,4 +76,16 @@ struct SheetFoldTests {
         #expect(en.pharmacyCount(5) == "5 pharmacies")
         #expect(fi.details("Kampin apteekki") == "Näytä tiedot: Kampin apteekki")
     }
+
+    @Test func underAPharmacysSheetItIsNeverTallerThanThatSheet() {
+        // Abroad with a picked pharmacy's taller card: under the counter row it would stand at 60 %, over the sheet above it.
+        let abroad: [SheetFold.Section: CGFloat] = [.head: 96, .card: 330, .counter: 440, .banner: 720, .others: 768]
+        #expect(SheetFold.heights(ends: abroad, screen: 874, inset: 34).card == CGFloat(22 + 440 + 12 - 34))
+        // Under the sheet: the last whole section that fits in half the screen.
+        let under = SheetFold.heights(ends: abroad, screen: 874, inset: 34, share: SheetFold.underDetails)
+        #expect(under.card == CGFloat(22 + 330 + 12 - 34))
+        #expect(under.card + 34 < 874 * MapMove.detailsShare, "Lower than the pharmacy's sheet over it")
+        // At home everything fits both ways.
+        #expect(SheetFold.heights(ends: home, screen: 874, inset: 34, share: SheetFold.underDetails).card == SheetFold.heights(ends: home, screen: 874, inset: 34).card)
+    }
 }

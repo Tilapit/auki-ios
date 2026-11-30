@@ -146,3 +146,19 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
   - **No visitors' reports**, by the brief: they need the web's server, and this app has none.
 - Seen on the real data: in Berlin, MediosApotheke Hackescher Markt has an email in OpenStreetMap and shows the line with Munich's and Berlin's result; Panorama Apotheke, closed at nine in the evening, shows aponet.de and 0800 00 22 8 33.
 - Status: the content is the web's; the placements above provisional. `Shared/` is from auki's branch `details-export` (341c773) until #56 is merged.
+
+## 2026-12-01: Opening and closing a pharmacy is one movement: its sheet's (provisional in parts)
+- Where: `Auki/Views/ResultsView.swift` (`MapLook`, `MapCover`, `PharmacyMap.move`, `CameUp`), `Auki/Model/MapMove.swift`, `SheetFold.underDetails`, `MarkerPick.isOff`
+- Why: on Janne's iPhone, pressing a marker and then pressing off it jerked: the sheet and the map moved at the same time. Found in the Simulator, in Stockholm, in a release build, before anything was changed:
+  - **The map jumped, twice.** MapKit centres a map anew when the room under it changes, and the room changed with every sheet: when a pharmacy's sheet came up, and again when it went down. The camera was animated too, but the room's change was not, so the map went the whole way in one frame: read from the screen recording, 3 frames of change at each end, the largest 16.5 and 19.0, where a still map is below 0.1. It moved also when the picked marker already stood in view.
+  - **The results came back another height, and scrolled away.** The results' card became the picked pharmacy's while its sheet was still coming up, which made the results 166 points taller. And picking on the map scrolled the list to the pharmacy's row: an older feature that the picked card, since #13, had made wrong. After closing, the sheet stood at the middle of the list.
+  - **Nearly everything was drawn again**: opening ran 99 view bodies, 76 of them rows of the list, each four times, and closing 27.
+- Change:
+  - **The map stands still** when a sheet's room changes. The new room is set together with the camera that shows the same map in it, in one update, so nothing moves. The legal label and the map's own controls follow the sheet as before.
+  - **It moves only for a pharmacy that would otherwise be hidden** (`MapMove`), and then no farther than it takes, as one pan with the sheet. The position stays in view when it moves. When both don't fit at this scale, the two are framed anew, as before.
+  - **The card follows the pick when its sheet has come all the way up** (or at once, when one is up already), and the results are never taller than the sheet over them. Where the list was scrolled, the sheet comes back at its card.
+  - **A view is drawn again only for what it shows**: rows, the results' sheet, the map and a pharmacy's sheet are compared by their values. The map's camera lives in the map, so panning it no longer runs the results' view.
+  - **A tap on bare map closes the sheet** while a pharmacy's sheet is up. The pharmacy stays picked, as after a pull down. The build Janne tried did nothing there; his words, "pressing off it", and Apple's Maps do this. One line to undo (`closeFromMap`). A tap within 30 points of a marker is neither a pick nor off, so a near miss closes nothing.
+- Measured after, same places and build: opening 22 bodies, closing 3; the map's change at closing 0 frames, at opening 2, the ring and the route being drawn (largest 3.8); CPU time of two openings and closings 0.80 s to 0.53 s. Opening one whose marker would be under the sheet pans it there in about a quarter of a second, 16 frames.
+- Not done: the hitch metric in the Simulator gives no value, so hitches are for the phone.
+- Status: the one-movement part decided by Janne's brief. Provisional: the tap off the markers, the 30 points, and the card changing under the sheet.
