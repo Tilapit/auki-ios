@@ -23,7 +23,7 @@ final class MainFlowTour: XCTestCase {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 60.1689, longitude: 24.9316))
         let app = XCUIApplication()
         // A prescription from Finland: at home in Kamppi, abroad in Riga, whatever the simulator's region.
-        app.launchArguments = ["-AppleLanguages", "(fi)", "-detent", "medium", "-home", "FI"]
+        app.launchArguments = ["-AppleLanguages", "(fi)", "-detent", "card", "-home", "FI"]
         app.launch()
 
         // The first window: one sentence, two ways.
@@ -38,13 +38,14 @@ final class MainFlowTour: XCTestCase {
         let title = app.staticTexts["results-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 30))
         pause(3.5)
-        // The sheet up by its head: the whole list.
-        let head = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        head.press(forDuration: 0.1, thenDragTo: head.withOffset(CGVector(dx: 0, dy: -380)))
+        // "Muut lähellä": the whole list.
+        app.buttons["others-row"].tap()
         pause(2.5)
+        app.buttons["sheet-grabber"].firstMatch.tap()
+        pause(1)
 
-        // Its sheet: the status, the hours, the call and the route.
-        app.buttons["lead-route"].firstMatch.tap()
+        // A press on the card: its pharmacy in full, the status, the hours, the call and the route.
+        app.buttons["lead-card"].tap()
         XCTAssertTrue(app.staticTexts["pharmacy-name"].waitForExistence(timeout: 5))
         pause(3.5)
         app.buttons["close"].tap()
@@ -58,7 +59,7 @@ final class MainFlowTour: XCTestCase {
         field.typeText("Riika")
         pause(0.6)
         app.buttons["place-submit"].tap()
-        XCTAssertTrue(app.staticTexts["results-place"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["lead-card"].waitForExistence(timeout: 30))
         pause(4.5)
         mark("TOUR-END")
     }

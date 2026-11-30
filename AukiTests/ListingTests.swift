@@ -93,4 +93,39 @@ struct ListingTests {
         #expect(listing.rows.map(\.showsStreet) == [true, true, false, true])
         #expect(listing.rows.map(\.glyph) == [.unknown, .unknown, .unknown, .unknown])
     }
+
+    @Test func aPickedPharmacyTakesTheCardOnlyWhenItIsAnotherThanTheOneThatLeads() {
+        // At noon on Monday n1 is closed, n2 and n3 are open: n2 leads.
+        let found = [
+            Found(pharmacy: pharmacy("n1", open: [(at(0, 14), at(0, 20))]), meters: 100),
+            Found(pharmacy: pharmacy("n2", open: [(at(0, 8), at(0, 20))]), meters: 200),
+            Found(pharmacy: pharmacy("n3", open: [(at(0, 8), at(0, 20))]), meters: 300),
+        ]
+        let listing = Listing(found: found, now: at(0, 12))
+        #expect(listing.headed?.id == "n2")
+        // Nothing picked, or the card's own pharmacy picked: the card stays as it is.
+        #expect(listing.picked(nil) == nil)
+        #expect(listing.picked("n2") == nil)
+        // Another one, open or closed: the card is its, until the pick is let go.
+        #expect(listing.picked("n3")?.id == "n3")
+        #expect(listing.picked("n1")?.id == "n1")
+        // A pick that the results no longer hold is no pick.
+        #expect(listing.picked("gone") == nil)
+
+        // With nothing open the card leads with the one that opens first, and a pick of another takes it.
+        let night = Listing(found: found, now: at(0, 22))
+        #expect(night.lead == nil)
+        #expect(night.headed?.id == night.firstToOpen?.id)
+        #expect(night.picked(night.firstToOpen?.id) == nil)
+        let other = found.map(\.pharmacy.id).first { $0 != night.firstToOpen?.id }
+        #expect(night.picked(other)?.id == other)
+    }
+
+    @Test func theWayBackSaysWhereItLeadsAndTheMapSaysWhoseRouteItDraws() {
+        #expect(Texts(.fi).backToNearestOpen == "Palaa lähimpään auki olevaan")
+        #expect(Texts(.en).backToFirstToOpen == "Back to the one that opens first")
+        #expect(Texts(.fi).picked == "Valitsemasi apteekki")
+        #expect(Texts(.fi).routeOnMap("Kampin apteekki") == "Kävelyreitti: Kampin apteekki")
+        #expect(Texts(.en).routeOnMap("Kampin apteekki") == "Walking route: Kampin apteekki")
+    }
 }

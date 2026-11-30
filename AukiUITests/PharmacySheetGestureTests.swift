@@ -16,7 +16,7 @@ import XCTest
 @MainActor
 final class PharmacySheetGestureTests: XCTestCase {
     /// Starts the app with the results on screen. `results`: where their sheet rests.
-    private func launch(results: String = "medium", _ more: [String] = []) -> XCUIApplication {
+    private func launch(results: String = "card", _ more: [String] = []) -> XCUIApplication {
         continueAfterFailure = false
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 60.1689, longitude: 24.9316))
         let app = XCUIApplication()
@@ -39,9 +39,15 @@ final class PharmacySheetGestureTests: XCTestCase {
         app.windows.firstMatch.frame
     }
 
-    /// Opens the sheet of the first pharmacy of the list and gives its name on the sheet.
+    /// Opens the sheet of the first pharmacy of the list and gives its name on the sheet. From
+    /// the card, the list is one press away: "Muut lähellä".
     private func openFirstRow(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(identifier: "pharmacy-row").firstMatch.tap()
+        let row = app.buttons.matching(identifier: "pharmacy-row").firstMatch
+        if !row.isHittable {
+            app.buttons["others-row"].tap()
+            settle()
+        }
+        row.tap()
         let name = app.staticTexts["pharmacy-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "A press on a row opens the pharmacy's sheet")
         settle()
@@ -89,7 +95,7 @@ final class PharmacySheetGestureTests: XCTestCase {
         XCTAssertTrue(marker.isHittable, "The map shows above the sheet, although the list was open")
         XCTAssertLessThan(marker.frame.maxY, name.frame.minY)
         // The results are under the sheet, not standing taller than it.
-        XCTAssertFalse(app.staticTexts["results-title"].isHittable)
+        XCTAssertFalse(app.buttons["others-row"].isHittable)
     }
 
     func testTheCardsRouteButtonOpensTheSameSheet() throws {
@@ -106,15 +112,16 @@ final class PharmacySheetGestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["marker-picked"].isHittable)
     }
 
-    func testAPullDownClosesItAndTheResultsAreThereAgain() {
+    func testAPullDownClosesItAndTheResultsAreThereAgainAtTheCard() {
         let app = launch()
         let name = openFirstRow(app)
         drag(name, by: 520)
         XCTAssertTrue(name.waitForNonExistence(timeout: 5), "A pull down closes the sheet")
-        // Back at the results, with no pharmacy picked.
-        XCTAssertTrue(app.staticTexts["results-title"].isHittable)
-        XCTAssertTrue(app.buttons.matching(identifier: "pharmacy-row").firstMatch.isHittable)
-        XCTAssertFalse(app.buttons["marker-picked"].exists)
+        // Back at the results, at the card, with no pharmacy picked.
+        XCTAssertTrue(app.buttons["lead-card"].isHittable)
+        XCTAssertTrue(app.buttons["others-row"].isHittable)
+        // The pharmacy stays picked: its marker keeps its ring (`PickedPharmacyTouchTests`).
+        XCTAssertTrue(app.buttons["marker-picked"].exists)
     }
 
     func testAFingerOnTheContentMovesTheSheetBeforeAnythingScrolls() {
@@ -178,6 +185,6 @@ final class PharmacySheetGestureTests: XCTestCase {
 
         app.buttons["close"].tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5), "The close button closes the sheet")
-        XCTAssertTrue(app.staticTexts["results-title"].isHittable)
+        XCTAssertTrue(app.buttons["lead-card"].isHittable)
     }
 }

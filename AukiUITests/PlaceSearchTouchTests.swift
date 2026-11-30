@@ -10,7 +10,7 @@ final class PlaceSearchTouchTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         // A prescription from Finland, at home in Kamppi: no prescription banner in the results.
-        app.launchArguments = ["-detent", "medium", "-AppleLanguages", "(fi)", "-home", "FI"]
+        app.launchArguments = ["-detent", "card", "-AppleLanguages", "(fi)", "-home", "FI"]
         app.launch()
 
         // The first window's second way: the place search, with the field ready for typing.
@@ -27,17 +27,18 @@ final class PlaceSearchTouchTests: XCTestCase {
         app.buttons["place-submit"].tap()
 
         XCTAssertTrue(app.staticTexts["results-title"].waitForExistence(timeout: 30), "No results came. The app needs the network.")
-        let place = app.staticTexts["results-place"]
+        // The bar over the map names the place, and is the way to another one.
+        let place = app.buttons["search-elsewhere"]
         XCTAssertTrue(place.waitForExistence(timeout: 5))
-        XCTAssertTrue(place.label.hasPrefix("Kamppi"), "The results say which place they are from: \(place.label)")
+        XCTAssertTrue((place.value as? String ?? "").hasPrefix("Kamppi"), "The results say which place they are from: \(String(describing: place.value))")
         XCTAssertGreaterThan(app.buttons.matching(identifier: "pharmacy-row").count, 0)
 
         // From the results, the search opens again, and "Takaisin" returns to the same results.
-        app.buttons["search-elsewhere"].tap()
+        place.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         app.buttons["Takaisin"].tap()
-        XCTAssertTrue(app.staticTexts["results-place"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["results-place"].label.hasPrefix("Kamppi"))
+        XCTAssertTrue(place.waitForExistence(timeout: 5))
+        XCTAssertTrue((place.value as? String ?? "").hasPrefix("Kamppi"))
     }
 
     /// After a search that didn't answer in time: the note says so, the name is still in the
@@ -59,6 +60,6 @@ final class PlaceSearchTouchTests: XCTestCase {
         XCTAssertEqual(retry.label, "Yritä uudelleen")
         retry.tap()
         XCTAssertTrue(app.staticTexts["results-title"].waitForExistence(timeout: 30), "No results came. The app needs the network.")
-        XCTAssertTrue(app.staticTexts["results-place"].label.hasPrefix("Kamppi"))
+        XCTAssertTrue((app.buttons["search-elsewhere"].value as? String ?? "").hasPrefix("Kamppi"))
     }
 }

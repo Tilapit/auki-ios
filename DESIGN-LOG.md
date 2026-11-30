@@ -92,6 +92,33 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
 - After, on the same iPhone: every pinch with a finger on a marker zoomed the map and none opened a sheet; pans that begin on a marker moved it in all four directions; the hitch metric counted none, as before.
 - Status: decided by Janne's brief. Open: whether a tap just beside a 30-point disc should count.
 
+## 2026-11-30: The first view, as the web's: the card leads, the others are one row (provisional in parts)
+- Where: `Auki/Views/ResultsSheet.swift` (`LeadCard`, `OthersRow`, `SheetGrabber`), `Auki/Views/ResultsView.swift` (`ResultsBar`, the sheet's places), `Auki/Model/SheetFold.swift`
+- Change: by Janne's brief of 30 Nov 2026, the web's first view (its pull request #49) in the system's own parts.
+  - **The card leads.** The sheet began with a heading of two lines, "14 apteekkia auki juuri nyt", and two round buttons; the card came under them, and the list right after it. Now the card is the first thing in the sheet.
+  - **One press opens it in full.** A press anywhere on the card that is not one of its own buttons opens the pharmacy's details fully up, the card darkens a little under the finger, and a chevron after the walking time says it opens. "Reitti" still opens the pharmacy at half the screen, with the map and the route above it, and "Soita" calls: the card has those two already, so what a press adds is everything else. The web's reasoning, and its call.
+  - **The others are one row**, "Muut lähellä" with "19 apteekkia" and a chevron beside it, under a hairline. A press opens the list, where the same row is the list's heading and says how the list is ordered.
+  - **The sheet rests under a whole section** (`SheetFold`): as much of the card, the counter card's row and the prescription banner as fits in 60 % of the screen with "Muut lähellä" under it; otherwise under the last whole one that fits, and the row is a pull up away. The web's rule. At home in Kamppi on an iPhone 15 the sheet's edge moved from 404 to 546 points of 852: the map shows 142 points more.
+  - **Three places**, as before: the card's head with its status (the lowest, about 100 points where it was 168), the card, the list. Half the screen is no longer one of them.
+  - **The grabber is drawn by the app**: 40 by 5 points in the web's colour, about 3:1 against the sheet in both themes; the system's own is about 1.3:1 by day. A press moves the sheet one place up, or down from the list, and VoiceOver reads what it does ("Näytä lisää", "Näytä vähemmän"). A pharmacy's sheet has the same one.
+- iOS's own, provisional:
+  - **A bar over the map** holds what the sheet's heading held, as the web's does: the place ("Helsinki", a searched place's name, or "Lähelläsi"), "14 auki klo 18.01", the way to another place (the bar's left side, with a magnifier) and "Päivitä". The map's own location button and the attribution moved down by its height. Without it the card could not lead, and the sheet could not start lower.
+  - **A pull up from the card opens the list**, as a sheet does. On the web it opens the pharmacy's details; here that is the press.
+  - **The list is under the row all the time**, so a pull up shows it at once; at the card's place the sheet ends 12 points under the row.
+- Status: provisional, waiting for Janne: a main view rearranged, with a new bar on the map.
+
+## 2026-11-30: A picked pharmacy stays picked (provisional in parts)
+- Where: `Auki/Views/ResultsView.swift` (`detailsShown`, `backToNearest`), `Auki/Views/ResultsSheet.swift` (the picked card, `BackToNearest`), `Listing.picked`
+- Change: by Janne's brief of 30 Nov 2026. Until now a pharmacy was picked only for as long as its sheet was up: swiped down, the marker lost its ring and the route went back to the nearest open one.
+  - **The pick and its sheet are two things now.** Swiping the sheet down, or its close button, closes the sheet. The pharmacy stays picked: its marker keeps its ring and its name, the route stays, and the map stays where it was.
+  - **The results' card is the picked pharmacy's**, under "Valitsemasi apteekki", with its status or its ehditkö, its route button and its call. A press on it opens its details again, fully up.
+  - **One press goes back**: an outlined button under the card, "Palaa lähimpään auki olevaan" with "Töölön apteekki · 2 min" under it (or "Palaa ensimmäisenä avautuvaan" when nothing is open). It lets the pick go, and the map shows the position and the nearest one again, with its route.
+  - **The route was already at once**, and from the answer the app keeps: picking a pharmacy has never asked Apple for anything (`RouteLine`, and its tests). What is new is that the map says whose route it draws, as its value for VoiceOver ("Kävelyreitti: Yliopiston apteekki"), which a touch test now reads as soon as the pharmacy's sheet is up.
+  - Picking the pharmacy the card already leads with changes nothing but its marker's ring, which it keeps.
+- The chevron of a card moved from after the walking time to the end of the card's label line: beside the time it took the room a long name needs, and "Yliopiston apteekki" broke into two lines.
+- Not done: a route for a pick when the list is by straight line. The web draws none there either, and the app keeps no walking answers then.
+- Status: provisional, waiting for Janne: the wording "Valitsemasi apteekki" and "Palaa lähimpään auki olevaan", the button's place under the card, and the chevron's new place.
+
 ## 2026-11-30: A place search always ends: fifteen seconds, then "Haku ei vastannut ajoissa" and "Yritä uudelleen"
 - Where: `Auki/Core/Deadline.swift`, `Auki/Data/AppleWalking.swift`, `Auki/Data/PlaceFinder.swift`, `Auki/Model/SearchModel.swift`, `Auki/Views/PlaceSearchView.swift`; `AukiTests/AppleNetworkTests.swift`
 - Why: on Janne's iPhone "Stockholm" stood at "Haetaan paikkaa…" for more than 20 seconds and never came back, while "Berlin" worked. It was not Stockholm. Found in the Simulator on 30 Nov 2026:

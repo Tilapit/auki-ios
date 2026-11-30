@@ -15,6 +15,8 @@ struct PharmacySheet: View {
     /// Brings the sheet down to half the screen and the pharmacy into view above it.
     let onShowOnMap: () -> Void
     let onClose: () -> Void
+    /// The grabber pressed: fully up from half the screen, and back.
+    var onGrabber: () -> Void = {}
 
     @Environment(\.texts) private var texts
     @Environment(\.openURL) private var openURL
@@ -47,6 +49,8 @@ struct PharmacySheet: View {
             .padding(.horizontal, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // The grabber stays at the sheet's edge while its content scrolls.
+        .overlay(alignment: .top) { SheetGrabber(label: texts.showMore, action: onGrabber) }
         .tint(Palette.action)
     }
 

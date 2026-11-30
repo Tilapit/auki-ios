@@ -8,9 +8,9 @@ struct MapScreen {
     var markers: [String: CGRect] = [:]
     /// The label of the picked one, when one is.
     var picked: String?
-    /// The upper edge of the lowest sheet: its heading's top, less the room above it.
+    /// The upper edge of the sheet on top: where its grabber begins.
     var sheetTop: CGFloat = .infinity
-    /// The sheet's own upper edge, where its grabber is.
+    /// The grabber of the sheet on top.
     var grabber: CGRect?
     /// The map's own buttons: the one that follows the location, and the compass when the map is turned.
     var controls: [CGRect] = []
@@ -32,10 +32,10 @@ struct MapScreen {
                 screen.controls.append(element.frame)
             } else if element.label == "My Location" || element.label == "Oma sijainti" {
                 screen.dot = element.frame
-            } else if element.elementType == .button, element.label == "Sheet Grabber" || element.label == "Arkin kahva" {
-                screen.grabber = element.frame
-            } else if element.identifier == "results-title" || element.identifier == "lead-card" || element.identifier == "pharmacy-name" {
-                screen.sheetTop = min(screen.sheetTop, element.frame.minY - 30)
+            } else if element.identifier == "sheet-grabber" {
+                // The grabber of the sheet on top is the one a finger meets: the highest one.
+                if element.frame.minY < (screen.grabber?.minY ?? .infinity) { screen.grabber = element.frame }
+                screen.sheetTop = min(screen.sheetTop, element.frame.minY)
             }
             stack.append(contentsOf: element.children)
         }

@@ -17,9 +17,10 @@ enum AppClock {
 ///
 /// - `-now <epoch seconds>`: the app's clock starts from that moment, and runs on from it.
 /// - `-autostart`: the search starts as if the button had been pressed.
-/// - `-detent peek|medium|large`: where the results sheet starts.
+/// - `-detent peek|card|list`: where the results sheet starts (`large` is read as `list`).
 /// - `-select <n>`: with `-autostart`, the nth pharmacy of the results is picked, counting from 0: its sheet opens.
 /// - `-detail large`: that sheet starts fully up, not at half the screen.
+/// - `-details closed`: the pharmacy picked by `-select` is shown as it is with its sheet swiped down.
 /// - `-problem denied|unavailable|timeout|offline|failed|none|notCovered`: that view.
 /// - `-place <name>`: the place search opens and looks the name up, as if it had been typed and
 ///   submitted; `-place ""` only opens it. `-select` works after it too.

@@ -1,12 +1,27 @@
 import SwiftUI
 
-/// The sheet over the map: what is open right now, the pharmacy that leads, the others, the footer.
+/// The sheet over the map, as the web's first view: the card of the pharmacy that leads, then
+/// the others as one row, "Muut lähellä · N apteekkia", which is the way to the list under it.
+/// It rests under a whole section (`SheetFold`), so the map keeps the rest of the screen.
 struct ResultsSheet: View {
     let listing: Listing
     let now: Int
+    /// True when the sheet is fully up, with the list in view.
+    let expanded: Bool
     /// Set when a pharmacy is picked on the map: the list scrolls to its row, once.
     @Binding var scrollTarget: String?
+    /// A row, a marker or the card's "Reitti": the pharmacy's sheet at half the screen, with the map above it.
     let onSelect: (Row) -> Void
+    /// A press on a card: its pharmacy's details in full.
+    let onOpen: (Row) -> Void
+    /// "Palaa lähimpään auki olevaan": the pick is let go, and the card and the route are the nearest one's again.
+    let onNearest: () -> Void
+    /// "Muut lähellä": the list.
+    let onExpand: () -> Void
+    /// The grabber pressed: one place up, or down from the list.
+    let onGrabber: () -> Void
+    /// Where the sheet's sections end, for the places it rests at.
+    let onMeasure: ([SheetFold.Section: CGFloat]) -> Void
 
     @Environment(SearchModel.self) private var model
     @Environment(\.texts) private var texts
@@ -34,80 +49,9 @@ struct ResultsSheet: View {
     private var guide: Guidance.Guide? { abroad ? guidance?.guide(home: home, here: here) : nil }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                        .padding(.horizontal, 20)
-                        .padding(.top, 22)
-                        .padding(.bottom, 14)
-
-                    if model.positionIsApproximate {
-                        Notice(title: texts.approximateTitle, body: texts.approximateBody)
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 14)
-                    }
-
-                    if listing.isStale {
-                        Notice(title: texts.staleTitle, body: listing.fetched.map { texts.staleBody(fetched: $0) })
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 8)
-                    } else {
-                        card
-                            .padding(.horizontal, 20)
-                            .padding(.bottom, 8)
-                        // "Näytä apteekissa", under the card of the pharmacy it is for: only where the card has something to ask for.
-                        if let guide, let card = guide.card, !card.formats.isEmpty {
-                            CounterRow(inLanguage: guide.inLanguage(texts.language)) { counterOpen = true }
-                                .padding(.horizontal, 20)
-                                .padding(.top, 6)
-                                .padding(.bottom, 8)
-                        }
-                    }
-
-                    if abroad, let guidance {
-                        CountryBanner(guidance: guidance, home: home, onHome: { pickedHome = $0 }, guide: guide, startsOpen: Self.bannerStartsOpen)
-                            .padding(.horizontal, 20)
-                            .padding(.top, 6)
-                            .padding(.bottom, 8)
-                    }
-
-                    if !listing.others.isEmpty || listing.isStale {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(listing.isStale || listing.lead == nil || listing.leadIsFar ? texts.nearest : texts.others)
-                                .font(.headline)
-                                .foregroundStyle(Palette.ink)
-                                .accessibilityAddTraits(.isHeader)
-                            Spacer(minLength: 12)
-                            Text(listing.onFoot ? texts.byWalking : texts.byStraight)
-                                .font(.footnote)
-                                .foregroundStyle(Palette.meta)
-                        }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 14)
-                        .padding(.bottom, 6)
-
-                        ForEach(listing.isStale ? listing.rows : listing.others) { row in
-                            PharmacyRow(row: row, now: now, selected: row.id == model.selectedID) { onSelect(row) }
-                                .id(row.id)
-                        }
-                    }
-
-                    SheetFooter(fetched: listing.fetched, onFoot: listing.onFoot)
-                        .padding(.horizontal, 20)
-                        .padding(.top, 18)
-                        .padding(.bottom, 28)
-                }
-            }
-            .onChange(of: scrollTarget) { _, target in
-                guard let target else { return }
-                if reduceMotion {
-                    proxy.scrollTo(target, anchor: .center)
-                } else {
-                    withAnimation { proxy.scrollTo(target, anchor: .center) }
-                }
-                scrollTarget = nil
-            }
+        VStack(spacing: 0) {
+            SheetGrabber(label: expanded ? texts.showLess : texts.showMore, action: onGrabber)
+            content
         }
         .tint(Palette.action)
         .fullScreenCover(isPresented: $counterOpen) {
@@ -127,6 +71,82 @@ struct ResultsSheet: View {
         #endif
     }
 
+    private var content: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if model.positionIsApproximate {
+                        Notice(title: texts.approximateTitle, body: texts.approximateBody)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 6)
+                            .padding(.bottom, 14)
+                    }
+
+                    if listing.isStale {
+                        Notice(title: texts.staleTitle, body: listing.fetched.map { texts.staleBody(fetched: $0) })
+                            .padding(.horizontal, 20)
+                            .padding(.top, 6)
+                            .padding(.bottom, 12)
+                            .ends(.card)
+                    } else {
+                        card
+                            .padding(.horizontal, 20)
+                            .padding(.top, 4)
+                            .padding(.bottom, 14)
+                            .ends(.card)
+                        // "Näytä apteekissa", under the card of the pharmacy it is for: only where the card has something to ask for.
+                        if let guide, let card = guide.card, !card.formats.isEmpty {
+                            CounterRow(inLanguage: guide.inLanguage(texts.language)) { counterOpen = true }
+                                .padding(.horizontal, 20)
+                                .padding(.bottom, 14)
+                                .ends(.counter)
+                        }
+                    }
+
+                    if abroad, let guidance {
+                        CountryBanner(guidance: guidance, home: home, onHome: { pickedHome = $0 }, guide: guide, startsOpen: Self.bannerStartsOpen)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 2)
+                            .padding(.bottom, 14)
+                            .ends(.banner)
+                    }
+
+                    if !listing.others.isEmpty || listing.isStale {
+                        OthersRow(
+                            title: listing.isStale || listing.lead == nil || listing.leadIsFar ? texts.nearest : texts.others,
+                            count: (listing.isStale ? listing.rows : listing.others).count,
+                            order: listing.onFoot ? texts.byWalking : texts.byStraight,
+                            expanded: expanded,
+                            action: onExpand
+                        )
+                        .ends(.others)
+
+                        ForEach(listing.isStale ? listing.rows : listing.others) { row in
+                            PharmacyRow(row: row, now: now, selected: row.id == model.selectedID) { onSelect(row) }
+                                .id(row.id)
+                        }
+                    }
+
+                    SheetFooter(fetched: listing.fetched, onFoot: listing.onFoot)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 18)
+                        .padding(.bottom, 28)
+                }
+                .coordinateSpace(name: SheetEnds.space)
+            }
+            .onPreferenceChange(SheetEnds.self) { ends in onMeasure(ends) }
+            .onChange(of: scrollTarget) { _, target in
+                guard let target else { return }
+                if reduceMotion {
+                    proxy.scrollTo(target, anchor: .center)
+                } else {
+                    withAnimation { proxy.scrollTo(target, anchor: .center) }
+                }
+                scrollTarget = nil
+            }
+        }
+    }
+
     #if DEBUG
     private static var counterFormat: Guidance.Format? { DebugOptions.value("counter").flatMap(Guidance.Format.init(rawValue:)) }
     private static var bannerStartsOpen: Bool { DebugOptions.value("banner") == "open" }
@@ -135,80 +155,171 @@ struct ResultsSheet: View {
     private static let bannerStartsOpen = false
     #endif
 
-    private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(listing.isStale ? texts.resultsTitle : texts.openNow(listing.openCount))
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("results-title")
-                if let searchedAt = model.searchedAt {
-                    // Around a searched place, the place's name: the distances are from there, not from the user.
-                    Text(model.place.map { texts.placeUpdated($0.name, searchedAt) } ?? texts.updated(searchedAt))
-                        .font(.footnote)
-                        .foregroundStyle(Palette.meta)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("results-place")
-                }
-            }
-            Spacer(minLength: 8)
-            Button {
-                model.openPlaceSearch()
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.body.weight(.semibold))
-                    // The glyph stops growing where it would outgrow its circle.
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .frame(width: 44, height: 44)
-                    .overlay(Circle().strokeBorder(Palette.outline, lineWidth: 1.5))
-            }
-            .accessibilityLabel(texts.searchElsewhere)
-            .accessibilityIdentifier("search-elsewhere")
-            .disabled(model.isRefreshing)
-            Button {
-                Task { await model.refresh() }
-            } label: {
-                Group {
-                    if model.isRefreshing {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.clockwise").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    }
-                }
-                .frame(width: 44, height: 44)
-                .overlay(Circle().strokeBorder(Palette.outline, lineWidth: 1.5))
-            }
-            .accessibilityLabel(model.place == nil ? texts.refresh : texts.refreshPlace)
-            .disabled(model.isRefreshing)
-        }
-    }
-
     /// The card: the nearest open pharmacy. When nothing nearby is open, the one that opens first, and 112.
     @ViewBuilder
     private var card: some View {
-        if let lead = listing.lead {
+        if let pick = listing.picked(model.selectedID) {
+            // A pharmacy the user picked stays on the card, with its route on the map, until another
+            // is picked or the one press under it goes back to the nearest.
             VStack(alignment: .leading, spacing: 14) {
-                LeadCard(label: texts.nearestOpen, row: lead, now: now, ehditko: listing.ehditko, selected: lead.id == model.selectedID) { onSelect(lead) }
+                LeadCard(
+                    label: texts.picked, row: pick, now: now,
+                    ehditko: pick.walk.map { Ehditko.answer(status: pick.status, walkMin: $0.minutes, now: now) } ?? .none,
+                    selected: true, first: true, onOpen: { onOpen(pick) }
+                ) { onSelect(pick) }
+                if let nearest = listing.headed {
+                    BackToNearest(title: listing.lead == nil ? texts.backToFirstToOpen : texts.backToNearestOpen, row: nearest, action: onNearest)
+                }
+            }
+        } else if let lead = listing.lead {
+            VStack(alignment: .leading, spacing: 14) {
+                LeadCard(label: texts.nearestOpen, row: lead, now: now, ehditko: listing.ehditko, selected: lead.id == model.selectedID, first: true, onOpen: { onOpen(lead) }) { onSelect(lead) }
                 // Too late for the one that is open: the next one a walk still reaches in time.
                 if case .tooLate = listing.ehditko, let next = listing.nextOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
-                    LeadCard(label: texts.nextOpen, row: next, now: now, checked: false, selected: next.id == model.selectedID) { onSelect(next) }
+                    LeadCard(label: texts.nextOpen, row: next, now: now, checked: false, selected: next.id == model.selectedID, onOpen: { onOpen(next) }) { onSelect(next) }
                 }
                 if listing.leadIsFar, let first = listing.firstToOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
-                    LeadCard(label: texts.opensFirst, row: first, now: now, compact: true, selected: first.id == model.selectedID) { onSelect(first) }
+                    LeadCard(label: texts.opensFirst, row: first, now: now, compact: true, selected: first.id == model.selectedID, onOpen: { onOpen(first) }) { onSelect(first) }
                 }
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 if let first = listing.firstToOpen {
-                    LeadCard(label: texts.opensFirst, row: first, now: now, selected: first.id == model.selectedID) { onSelect(first) }
+                    LeadCard(label: texts.opensFirst, row: first, now: now, selected: first.id == model.selectedID, first: true, onOpen: { onOpen(first) }) { onSelect(first) }
                 }
                 EmergencyLink()
             }
         }
+    }
+}
+
+/// The one press back from a picked pharmacy to the one the results lead with: what it does, and which pharmacy that is.
+private struct BackToNearest: View {
+    let title: String
+    let row: Row
+    let action: () -> Void
+
+    @Environment(\.texts) private var texts
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.body.weight(.semibold))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .multilineTextAlignment(.leading)
+                    Text("\(row.pharmacy.name ?? texts.fallbackName) · \(texts.travel(row).primary)")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.meta)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .accessibilityIdentifier("back-to-nearest")
+    }
+}
+
+/// Where a section of the sheet ends, measured in the sheet's own content, so that scrolling it changes nothing.
+struct SheetEnds: PreferenceKey {
+    static let space = "sheet-content"
+    static let defaultValue: [SheetFold.Section: CGFloat] = [:]
+
+    static func reduce(value: inout [SheetFold.Section: CGFloat], nextValue: () -> [SheetFold.Section: CGFloat]) {
+        value.merge(nextValue()) { max($0, $1) }
+    }
+}
+
+extension View {
+    /// Marks the lower edge of a section of the results' sheet (`SheetFold`). Nil marks nothing.
+    func ends(_ section: SheetFold.Section?) -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: SheetEnds.self, value: section.map { [$0: proxy.frame(in: .named(SheetEnds.space)).maxY] } ?? [:])
+            }
+        }
+    }
+}
+
+/// The sheet's grabber, drawn by the app so that it is seen: about 3:1 against the sheet in
+/// both themes, as the web's, where the system's own is about 1.3:1 by day. A press moves the
+/// sheet one place, as a press on the system's does.
+struct SheetGrabber: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Capsule()
+                .fill(Palette.grabber)
+                .frame(width: 40, height: 5)
+                // 88 points wide and the height of the grabber's strip: beside it a finger is on the sheet's content.
+                .frame(width: 88, height: SheetFold.grabber)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("sheet-grabber")
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// "Muut lähellä · 19 apteekkia": the others as one row under the card, and the way to the
+/// list. With the list in view it is the list's heading, and says how the list is ordered.
+private struct OthersRow: View {
+    let title: String
+    let count: Int
+    let order: String
+    let expanded: Bool
+    let action: () -> Void
+
+    @Environment(\.texts) private var texts
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(Palette.ink)
+                Spacer(minLength: 12)
+                Text(expanded ? order : texts.pharmacyCount(count))
+                    .font(expanded ? .footnote : .subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.meta)
+                if !expanded {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.meta)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .overlay(alignment: .top) { Rectangle().fill(Palette.hair).frame(height: 1).padding(.horizontal, 20) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressedRowStyle())
+        // With the list in view there is nothing more to open: it is the list's heading.
+        .disabled(expanded)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(expanded ? .isHeader : [])
+        .accessibilityIdentifier("others-row")
+    }
+}
+
+/// A row or a card that darkens a little under a finger, as the web's do.
+struct PressedRowStyle: ButtonStyle {
+    var corner: CGFloat = 0
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Palette.selected.opacity(configuration.isPressed ? 1 : 0), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
     }
 }
 
@@ -224,6 +335,11 @@ private struct LeadCard: View {
     /// The line of old hours, for the pharmacy the card is about; not for a second one it names.
     var checked = true
     let selected: Bool
+    /// The first card of the sheet: its head is what the sheet shows at its lowest place.
+    var first = false
+    /// A press anywhere on the card that is not a button of its own: the pharmacy's details in full.
+    let onOpen: () -> Void
+    /// "Reitti" or "Näytä tiedot": the pharmacy's sheet at half the screen, with the map above it.
     let action: () -> Void
 
     @Environment(\.texts) private var texts
@@ -234,10 +350,19 @@ private struct LeadCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(label)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Palette.meta)
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline) {
+                Text(label)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.meta)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 12)
+                // The card opens: said by a chevron in its corner, where it takes no room from the name.
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.meta)
+                    .accessibilityHidden(true)
+            }
+            .allowsHitTesting(false)
 
             HStack(alignment: .top, spacing: 12) {
                 CrossGlyph(kind: row.glyph, size: compact ? compactGlyphSize : glyphSize)
@@ -281,32 +406,13 @@ private struct LeadCard: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            .allowsHitTesting(false)
+            .ends(first && !plainStatus ? .head : nil)
 
-            switch ehditko {
-            case .none:
-                StatusLine(row: row, now: now)
-                    .font(.body.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-            case .timeline(let arrives, let closes, let slackMin):
-                EhditkoTimeline(
-                    arrive: texts.format.clock(Zone.clock(arrives, zone: row.pharmacy.zone)),
-                    closes: texts.format.clock(closingWall(closes)),
-                    slackMin: slackMin,
-                    tight: Ehditko.isTightSlack(slackMin: slackMin, walkMin: row.walk?.minutes ?? 0)
-                )
-            case .tooLate(let arrives, let closes):
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(texts.tooLate)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Palette.soon)
-                    Text(texts.tooLateDetail(closes: texts.format.clockShort(closingWall(closes)), arrive: texts.format.clock(Zone.clock(arrives, zone: row.pharmacy.zone))))
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.meta)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("too-late")
-            }
+            // At the sheet's lowest place the head shows with its status under it, when that is one line.
+            status
+                .allowsHitTesting(false)
+                .ends(first && plainStatus ? .head : nil)
 
             if checked && !compact {
                 CheckedLine(row: row, now: now)
@@ -316,6 +422,7 @@ private struct LeadCard: View {
                 Text(texts.noPrescriptions)
                     .font(.footnote)
                     .foregroundStyle(Palette.meta)
+                    .allowsHitTesting(false)
             }
 
             if !compact {
@@ -369,8 +476,52 @@ private struct LeadCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: compact ? action : {})
+        // The whole card is one press, behind what it shows: the texts let a touch through to
+        // it, and the card's own buttons and the call in the old-hours line keep theirs.
+        .background {
+            Button(action: onOpen) {
+                Color.clear.contentShape(Rectangle())
+            }
+            .buttonStyle(PressedRowStyle(corner: 14))
+            .padding(.horizontal, -10)
+            .padding(.vertical, -6)
+            .accessibilityLabel(texts.details(name))
+            .accessibilityIdentifier(first ? "lead-card" : "card")
+        }
+    }
+
+    private var plainStatus: Bool {
+        if case .none = ehditko { true } else { false }
+    }
+
+    /// The status in words; or ehditkö, when the walk is known and closing is near.
+    @ViewBuilder
+    private var status: some View {
+        switch ehditko {
+        case .none:
+            StatusLine(row: row, now: now)
+                .font(.body.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+        case .timeline(let arrives, let closes, let slackMin):
+            EhditkoTimeline(
+                arrive: texts.format.clock(Zone.clock(arrives, zone: row.pharmacy.zone)),
+                closes: texts.format.clock(closingWall(closes)),
+                slackMin: slackMin,
+                tight: Ehditko.isTightSlack(slackMin: slackMin, walkMin: row.walk?.minutes ?? 0)
+            )
+        case .tooLate(let arrives, let closes):
+            VStack(alignment: .leading, spacing: 2) {
+                Text(texts.tooLate)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Palette.soon)
+                Text(texts.tooLateDetail(closes: texts.format.clockShort(closingWall(closes)), arrive: texts.format.clock(Zone.clock(arrives, zone: row.pharmacy.zone))))
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.meta)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("too-late")
+        }
     }
 
     private var name: String { row.pharmacy.name ?? texts.fallbackName }
