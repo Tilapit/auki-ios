@@ -6,12 +6,12 @@ The iOS app of [Auki](https://auki.vercel.app): the nearest open pharmacy, on a 
 
 A job application project by Janne Lappi for Treat Health. Not a Treat product, and not affiliated with Treat Health.
 
-<a href="docs/main-flow.mp4"><img src="docs/main-flow.gif" width="270" align="right" alt="The main flow: the first window; the results in Kamppi, Helsinki, with the nearest open pharmacy nine minutes away on foot; the list; its sheet; then Riga through the place search, where the nearest open one would be closed by the time one got there, and the next open one is offered"></a>
+<a href="docs/main-flow.mp4"><img src="docs/main-flow.gif" width="270" align="right" alt="The main flow: the first window; the first view in Kamppi, Helsinki, with the nearest open pharmacy's card, two minutes away on foot, and the others as one row under it; the list; that pharmacy's details in full; then Riga through the place search, where the nearest open one is eight minutes away and closes in half an hour"></a>
 
-**The main flow in 31 seconds**, on the right as a GIF and in full as a video ([`docs/main-flow.mp4`](docs/main-flow.mp4), which GitHub offers as a download), recorded in the Simulator on 28 Nov 2026 at 20.54 Helsinki time, standing in Kamppi:
-- the first window, then the results on foot;
-- the whole list, and the sheet of the pharmacy that leads;
-- then "Riika" typed into the place search. In Riga the nearest open pharmacy closed at 21, so the card says the walk would end too late, and offers the next one open, all night.
+**The main flow in 26 seconds**, on the right as a GIF and in full as a video ([`docs/main-flow.mp4`](docs/main-flow.mp4), which GitHub offers as a download), recorded in the Simulator on 30 Nov 2026 at 20.27 Helsinki time, standing in Kamppi:
+- the first window, then the first view: the card of the nearest open pharmacy, two minutes away on foot and closing at 21, with the minutes to spare, and the others as one row under it;
+- "Muut lähellä" pressed: the whole list; then the card pressed: that pharmacy's details in full;
+- then "Riika" typed into the place search. In Riga the nearest open pharmacy is eight minutes away and closes at 21 too, with 25 minutes to spare; under its card is the row that opens the counter card in Latvian.
 
 Nothing in it is staged: real data, Apple's walking times, the real clock.
 
