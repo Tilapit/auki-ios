@@ -34,7 +34,10 @@ Nothing in it is staged: real data, Apple's walking times, the real clock.
 - **Walking times** from Apple's own directions, as the web has them from openrouteservice: the nearest twenty are asked about at once, the list waits at most a second and a half, then it is shown once, by walking time, and never reordered. Without them in time it is by straight line and says so.
 - **The walking route on the map**, as on the web: to the pharmacy picked, or with none picked to the nearest open one while a walk there still ends before it closes. It is drawn from the walking answer Apple already gave for that pharmacy, so it asks Apple for nothing more. A soft glow lies under its line, and a soft halo in the open green (amber when it closes soon) around the nearest open pharmacy's marker. The halo comes in once when the results appear; with Reduce Motion it is simply there. Nothing else on the map glows.
 - **Ehditkö**, "will you make it": when the pharmacy that leads closes within the hour, the card shows when you would be there, when it closes and the minutes to spare; when the walk would end too late, it says so and offers the next one open.
-- **A pharmacy's sheet**, as a place card in Apple's Maps: its status, the week's opening hours as the web groups them, what OpenStreetMap knows of it, "Soita" and "Reitti Apple Kartoissa".
+- **A pharmacy's sheet**, as a place card in Apple's Maps: its status, the week's opening hours as the web groups them, what OpenStreetMap knows of it, "Soita" and "Reitti Apple Kartoissa". And by the pharmacy's country, as on the web, with the web's words (`Shared/guidance.json`, `details`):
+  - **"Tarkista lääkkeen saatavuus"**, where the country has a stock service of its own the app may hand over to (Finland, Germany, Austria, Norway, Iceland). It opens a sheet that says whose service it is and who is missing from it. Where the service's address takes a name (Finland's and Germany's), there is a field for it. The name stays on the phone until the link is opened, and goes only into that link.
+  - **"Päivystävä apteekki"**, where pharmacies take turns out of hours (twelve countries) and this one is not open by its hours: why these hours may miss the one on duty, the country's official lookup, its phone number with the call's price, and the source with the day it was read.
+  - **A doctor can email the prescription here**: under the pharmacy's email, with a button that copies the address and the research trip's result for that country. Only where the trip saw it work (eight countries), only for a prescription from another country than the pharmacy's, and only when OpenStreetMap has the address.
 - **Old hours, said plainly:** where a pharmacy's hours were last checked more than a year ago, the card and its sheet say so under the status, "Aukioloajat tarkistettu syyskuussa 2023. Varmista soittamalla.", with the call in the sentence. The web's rule.
 - **A prescription from another country**, as on the web: wherever the pharmacy that leads is in another country than the prescription, a section of the results, "Resepti kotimaasta?" / "Prescription from home?".
   - The prescription's country is the device's region, shown in one control that changes it. Nobody is asked. A country picked there is kept on the phone, and it is never sent anywhere.
@@ -56,13 +59,14 @@ Auki/
   Core/                   the tile contract and the time logic, pure:
                           Tiles, TileFile, Search, HoursStatus, Zone, Geo, Ehditko, Week, Walking, CheckedHours;
                           Handoff, the links a pharmacy's sheet leads to; Guidance, the prescription banner's
-                          answers and the counter card's lines, read from Shared/guidance.json
+                          answers and the counter card's lines, and Details, what a pharmacy's sheet shows by
+                          its country, both read from Shared/guidance.json
   Data/                   TileStore (the data host), Locator (the device's position, once),
                           AppleWalking (the walking times, from Apple), PlaceFinder (a place by its name)
   Model/                  SearchModel (the one flow), Listing (what leads at a given moment)
   Text/                   Texts (every string, Finnish and English side by side), Format
   Views/                  the first window, the place search, the results (map and sheet), a pharmacy's sheet,
-                          the problem view, the prescription banner (CountryBanner), the counter card
+                          the medicine sheet, the problem view, the prescription banner (CountryBanner), the counter card
   Resources/              the icon, the accent colour, the location question in English
 AukiTests/                the tests
 AukiUITests/              a finger on the map, a pharmacy's sheet, the place search and the counter card, in the Simulator:
@@ -82,7 +86,7 @@ Comments in the code name files of the web app's repository: `PLAN.md` and its s
 
 ## Shared with the web app
 
-The web app and this one must agree on how a tile is read, which squares a search asks for, what is open at a given instant, how the week is grouped and when "ehditkö" says you make it. The web writes those cases from its own code into `tests/vectors/` (`npm run vectors`), and this app is tested against the same files: `Shared/vectors/` holds copies of them, and `Shared/brand.ts` a copy of the web's `lib/brand.ts`, the product's name. `Shared/guidance.json` is the web's `data/countries/guidance.json`, which `npm run guidance` writes from its `data/countries/`: what the prescription banner and the counter card say for every pair of countries. The app reads it as it is. `Shared/README.md` names the web's commit they come from.
+The web app and this one must agree on how a tile is read, which squares a search asks for, what is open at a given instant, how the week is grouped and when "ehditkö" says you make it. The web writes those cases from its own code into `tests/vectors/` (`npm run vectors`), and this app is tested against the same files: `Shared/vectors/` holds copies of them, and `Shared/brand.ts` a copy of the web's `lib/brand.ts`, the product's name. `Shared/guidance.json` is the web's `data/countries/guidance.json`, which `npm run guidance` writes from its `data/countries/`: what the prescription banner and the counter card say for every pair of countries, and under `details` what a pharmacy's sheet shows by its country (the stock services and their addresses, the duty lookups, the research trip's email results). The app reads it as it is. `Shared/README.md` names the web's commit they come from.
 
 When the web's time or tile logic changes:
 
@@ -108,10 +112,11 @@ xcodebuild test -project Auki.xcodeproj -scheme Auki -destination 'platform=iOS 
 
 Another simulator works as well: `xcrun simctl list devices available` lists them. If no simulator runtime is installed (`xcrun simctl list runtimes` prints none): `xcodebuild -runFirstLaunch`, then `xcodebuild -downloadPlatform iOS`.
 
-144 tests, in Swift Testing, and three more against Apple that run only on demand (below):
+151 tests, in Swift Testing, and three more against Apple that run only on demand (below):
 
-- **The shared vectors.** The project copies `Shared/vectors/*.json` into the test bundle as they are, so both apps are checked against the same bytes: `zone.json`, `tiles.json`, `status.json`, `search.json`, `tile-file.json`, `ehditko.json`, `week.json`, `guidance.json`. Distances to within 0.5 %, everything else exactly.
+- **The shared vectors.** The project copies `Shared/vectors/*.json` into the test bundle as they are, so both apps are checked against the same bytes: `zone.json`, `tiles.json`, `status.json`, `search.json`, `tile-file.json`, `ehditko.json`, `week.json`, `guidance.json`, `medicine.json`. Distances to within 0.5 %, everything else exactly.
 - **The prescription guidance, the same in both apps.** For 160 pairs of countries, the web's own answer (`guideFor`) is in `vectors/guidance.json`, and the app's answer from `Shared/guidance.json` in its bundle must equal it: both sentences in both languages, their statuses, notes and sources, the research trip's line, and the counter card's lines word for word. Nothing at home, outside the coverage or without a home country; a country the list doesn't have answers as one outside it. The device's region is the home country until one is picked; a region that is no country is none.
+- **A pharmacy's details by its country, the same in both apps.** `vectors/medicine.json` has the web's own answers for fifteen typed names (umlauts, a slash, `&=?#%`, control characters, a no-break space, an emoji, a name over 80 characters, an empty one): the name as it goes into a link, and the address each of the five services opens for it. The app's must equal each, and every address is on the service's own host. A service that takes no name has none in its link; a country without a service offers nothing. The duty lookup shows only where pharmacies take turns and the pharmacy is not open. The doctor's email line shows only abroad, in the eight countries, with an address a link can carry: the web's own cases.
 - **The week in a pharmacy's sheet**, as it is printed in both languages: "Ma–pe 8.00–21.00", "To, su suljettu", "Every day open 24 hours". Each expected line is the one the web's own test expects for the same hours.
 - **The links of the sheet**, with the web's own cases: the route link carries the pharmacy's position and nothing else, a call dials the number without its spaces, an email link carries one address and nothing more, and what is not a web address is not shown as one.
 - **The texts and the formats**, in both languages: "klo 21", "klo 20.45", "1,1 km", the non-breaking spaces, "midnight". The distances are compared with what the web's `lib/format.ts` prints for the same metres.
@@ -151,11 +156,12 @@ xcrun simctl privacy "iPhone 17" grant location io.github.tilapit.auki
 xcodebuild test -project Auki.xcodeproj -scheme AukiUITests -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-Twenty-three tests, in about seven and a half minutes.
+Twenty-five tests, in about eight and a half minutes.
 - **The map** (`MapTouchTests`): a pinch with one finger on a marker zooms the map, apart and together, and opens no sheet; so does a pinch with both fingers on markers; a pan that begins on a marker moves the map, in all four directions, and so does one that begins on the dot of the device's position; a tap on a marker's disc opens its pharmacy's sheet, and a tap 20 points from its middle, beside the disc, opens nothing; the marker with the halo measures no more than the others, and a tap in the halo opens nothing.
 - **The first view** (`FirstViewTouchTests`): the app opens at the card, with the others as one row under it that says how many, the list out of view, the sheet's edge below the middle of the screen and the bar over the map; a press anywhere on the card, on the name or on how far it is, opens its pharmacy fully up; the card's "Reitti" still opens it at half the screen; "Muut lähellä" opens the list and a press on the grabber brings the card back; a pull down leaves the head alone and a long pull up opens the list.
 - **A picked pharmacy** (`PickedPharmacyTouchTests`): its route is on the map as soon as its sheet is; with the sheet pulled down its marker keeps its ring, the map keeps its route and the card is its own; "Palaa lähimpään auki olevaan" names the nearest and one press on it lets the pick go; closed with the button it stays picked too, a press on its card opens it again fully up, and another pick takes its place. The map says whose route it draws ("Kävelyreitti: Kampin apteekki", for VoiceOver), and the test reads that.
 - **A pharmacy's sheet**: a row, the card's button and a marker open it at half the screen with the picked marker in view above it; a pull down closes it and leaves the pharmacy picked; a finger on its content moves the sheet before anything scrolls; another marker pressed while it is up changes the pharmacy; "Näytä kartalla" brings it down from fully up, and the close button closes it.
+- **A pharmacy's details by its country** (`DetailsTouchTests`): in Kamppi the details offer "Tarkista lääkkeen saatavuus" with "apteekki.fi" under it; its sheet has a field, where "Burana" stays as typed; under the link it says the name goes straight to apteekki.fi and is neither sent to this app's server nor saved; the steps name the pharmacy; closed and opened again, the field is empty. In Berlin at four in the night, a closed pharmacy's details have "Hae päivystävä apteekki" with aponet.de, why, and the number to call, and the stock service there is ihreapotheken.de. The service's link and the calls are not pressed.
 - **The place search**: "Kamppi" typed and submitted leads to its results, which say they are from Kamppi, and from them the search opens and "Takaisin" returns. After a search that didn't answer in time, the note says so with the name still in the field, and "Yritä uudelleen" leads to that name's results.
 - **The counter card**: with the device's region in the United States, the banner says "Muu maa" without asking and offers no card in Finland; Austria picked in its one control changes the answer and brings "Näytä apteekissa", whose card covers the screen with English under the lines, keeps the screen on and closes; the pick is still there after a new launch.
 
@@ -213,7 +219,7 @@ xcrun simctl io "iPhone 17" screenshot shot.png
 
 - `-autostart`: the search starts as if the button had been pressed.
 - `-now <epoch seconds>`: the app's clock starts from that moment. The tiles hold eight days of hours, so an evening or a night of the same week can be looked at in the afternoon.
-- `-detent peek|card|list`: where the results' sheet starts: at the card's head, at the card (as without the argument), or at the list. `-select <n>`: the nth pharmacy is picked, counting from 0, and its sheet opens. `-detail large`: that sheet starts fully up. `-details closed`: the pick is shown as it is with its sheet swiped down.
+- `-detent peek|card|list`: where the results' sheet starts: at the card's head, at the card (as without the argument), or at the list. `-select <n>`: the nth pharmacy is picked, counting from 0, and its sheet opens. `-detail large`: that sheet starts fully up. `-details closed`: the pick is shown as it is with its sheet swiped down. `-medicine open`: the medicine sheet opens by itself, where the pharmacy's country has a stock service (`xcrun simctl location "iPhone 17" set 52.52,13.405` stands in Berlin, where a closed pharmacy also shows the duty lookup).
 - `-problem denied|unavailable|timeout|offline|failed|none|notCovered`: that view.
 - `-walking off`: Apple is asked nothing, as when its walking times don't come in time: the list is by straight line.
 - `-walkingwait 0.05`: the list waits that long for Apple's walking times, where it is a second and a half: they never come in time, as on a slow connection.
@@ -241,10 +247,13 @@ What leaves the app only when a button in a pharmacy's sheet is pressed:
 - **The route**: `https://maps.apple.com/?daddr=<the pharmacy's latitude>,<its longitude>&dirflg=w`, the same link the web app makes. It carries the pharmacy's position and nothing about the user: Apple Maps uses its own location for the start. Beyond 3 km the link names no way of travel.
 - **The call**: `tel:` and the number as OpenStreetMap has it.
 - **The pharmacy's own email and website**, and OpenStreetMap's note form opened at the pharmacy ("Korjaa OpenStreetMapissa"), each as a link the system opens.
+- **The country's stock service**, from "Tarkista lääkkeen saatavuus": a link to the service the button names (`apteekki.fi`, `ihreapotheken.de`, `apothekerkammer.at`, `apotek.no`, `island.is`). Finland's and Germany's carry the medicine's name as it was typed, in the address: `https://www.apteekki.fi/laakehaku.html?ehto=<the name>`. The name is typed on the phone, lives in the sheet's memory until the sheet closes, and goes nowhere else: not to the data host, not into a log, not onto disk. The keyboard doesn't correct or capitalise it. Nothing about the pharmacy or the position is in the link.
+- **The duty lookup and its number**: a link to the country's official page (`aponet.de` and the like) and a `tel:` link. Neither carries anything.
+- **"Kopioi"** under a pharmacy's email writes the address to the clipboard, and nothing else.
 
 ## What is still left out
 
-Medicine availability, a hand-off to Google Maps. iPhone only, upright only: an iPad runs it as an iPhone app. Also not here yet: "Ei varastossa? Seuraava auki", the way the web's footer offers to show the prescription banner at home too, the notice near the edge of the coverage, offline use, and a refresh that follows a walk (the blue dot follows it; the list is refreshed with the button).
+A hand-off to Google Maps. Visitors' reports of a pharmacy: they need the web's server, and this app has none. The duty lookup in the results' card, where the web also shows it when nothing nearby is open: here it is in a pharmacy's sheet only. iPhone only, upright only: an iPad runs it as an iPhone app. Also not here yet: "Ei varastossa? Seuraava auki", the way the web's footer offers to show the prescription banner at home too, the notice near the edge of the coverage, offline use, and a refresh that follows a walk (the blue dot follows it; the list is refreshed with the button).
 
 The web shows the first ten of the list and the iOS app all twenty: with walking times, the rows past the tenth are in walking order among the twenty, and a pharmacy just beyond them by straight line could be nearer on foot.
 

@@ -1,0 +1,547 @@
+{
+ "about": "medicineText(typed): the name as it goes into a link (control characters to spaces, whitespace collapsed, trimmed, cut to 80 UTF-16 units, trimmed again), or null when nothing is left. handoffs: for each live provider, by its country, the address its hand-off opens for each typed name: link.search?parameter=<encodeURIComponent(name)> where the provider takes a name and one is left, else link.plain.",
+ "text": [
+  {
+   "typed": "Burana",
+   "text": "Burana"
+  },
+  {
+   "typed": "  burana   400 mg ",
+   "text": "burana 400 mg"
+  },
+  {
+   "typed": "Pänädöl forte",
+   "text": "Pänädöl forte"
+  },
+  {
+   "typed": "Ibuprofeeni/kodeiini 400 mg + 30 mg",
+   "text": "Ibuprofeeni/kodeiini 400 mg + 30 mg"
+  },
+  {
+   "typed": "a&b=c?d#e%f",
+   "text": "a&b=c?d#e%f"
+  },
+  {
+   "typed": "D-vitamiini (20 µg) 'forte'! ~*",
+   "text": "D-vitamiini (20 µg) 'forte'! ~*"
+  },
+  {
+   "typed": "Bu\u0000rana\tforte\nretard",
+   "text": "Bu rana forte retard"
+  },
+  {
+   "typed": "Para Tabs 500",
+   "text": "Para Tabs 500"
+  },
+  {
+   "typed": "Ｆｕｌｌ　ｗｉｄｔｈ",
+   "text": "Ｆｕｌｌ ｗｉｄｔｈ"
+  },
+  {
+   "typed": "Ωmega 3 💊",
+   "text": "Ωmega 3 💊"
+  },
+  {
+   "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz",
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "typed": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+  },
+  {
+   "typed": "",
+   "text": null
+  },
+  {
+   "typed": "   ",
+   "text": null
+  },
+  {
+   "typed": "\u0007\u001f",
+   "text": null
+  }
+ ],
+ "handoffs": [
+  {
+   "country": "FI",
+   "typed": null,
+   "url": "https://www.apteekki.fi/laakehaku.html",
+   "withMedicine": false
+  },
+  {
+   "country": "FI",
+   "typed": "Burana",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=Burana",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "  burana   400 mg ",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=burana%20400%20mg",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "Pänädöl forte",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=P%C3%A4n%C3%A4d%C3%B6l%20forte",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "Ibuprofeeni/kodeiini 400 mg + 30 mg",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=Ibuprofeeni%2Fkodeiini%20400%20mg%20%2B%2030%20mg",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "a&b=c?d#e%f",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=a%26b%3Dc%3Fd%23e%25f",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "D-vitamiini (20 µg) 'forte'! ~*",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=D-vitamiini%20(20%20%C2%B5g)%20'forte'!%20~*",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "Bu\u0000rana\tforte\nretard",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=Bu%20rana%20forte%20retard",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "Para Tabs 500",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=Para%20Tabs%20500",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "Ｆｕｌｌ　ｗｉｄｔｈ",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=%EF%BC%A6%EF%BD%95%EF%BD%8C%EF%BD%8C%20%EF%BD%97%EF%BD%89%EF%BD%84%EF%BD%94%EF%BD%88",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "Ωmega 3 💊",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=%CE%A9mega%203%20%F0%9F%92%8A",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "url": "https://www.apteekki.fi/laakehaku.html?ehto=yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "withMedicine": true
+  },
+  {
+   "country": "FI",
+   "typed": "",
+   "url": "https://www.apteekki.fi/laakehaku.html",
+   "withMedicine": false
+  },
+  {
+   "country": "FI",
+   "typed": "   ",
+   "url": "https://www.apteekki.fi/laakehaku.html",
+   "withMedicine": false
+  },
+  {
+   "country": "FI",
+   "typed": "\u0007\u001f",
+   "url": "https://www.apteekki.fi/laakehaku.html",
+   "withMedicine": false
+  },
+  {
+   "country": "DE",
+   "typed": null,
+   "url": "https://ihreapotheken.de/",
+   "withMedicine": false
+  },
+  {
+   "country": "DE",
+   "typed": "Burana",
+   "url": "https://ihreapotheken.de/suche?search=Burana",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "  burana   400 mg ",
+   "url": "https://ihreapotheken.de/suche?search=burana%20400%20mg",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "Pänädöl forte",
+   "url": "https://ihreapotheken.de/suche?search=P%C3%A4n%C3%A4d%C3%B6l%20forte",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "Ibuprofeeni/kodeiini 400 mg + 30 mg",
+   "url": "https://ihreapotheken.de/suche?search=Ibuprofeeni%2Fkodeiini%20400%20mg%20%2B%2030%20mg",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "a&b=c?d#e%f",
+   "url": "https://ihreapotheken.de/suche?search=a%26b%3Dc%3Fd%23e%25f",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "D-vitamiini (20 µg) 'forte'! ~*",
+   "url": "https://ihreapotheken.de/suche?search=D-vitamiini%20(20%20%C2%B5g)%20'forte'!%20~*",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "Bu\u0000rana\tforte\nretard",
+   "url": "https://ihreapotheken.de/suche?search=Bu%20rana%20forte%20retard",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "Para Tabs 500",
+   "url": "https://ihreapotheken.de/suche?search=Para%20Tabs%20500",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "Ｆｕｌｌ　ｗｉｄｔｈ",
+   "url": "https://ihreapotheken.de/suche?search=%EF%BC%A6%EF%BD%95%EF%BD%8C%EF%BD%8C%20%EF%BD%97%EF%BD%89%EF%BD%84%EF%BD%94%EF%BD%88",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "Ωmega 3 💊",
+   "url": "https://ihreapotheken.de/suche?search=%CE%A9mega%203%20%F0%9F%92%8A",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz",
+   "url": "https://ihreapotheken.de/suche?search=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "url": "https://ihreapotheken.de/suche?search=yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "withMedicine": true
+  },
+  {
+   "country": "DE",
+   "typed": "",
+   "url": "https://ihreapotheken.de/",
+   "withMedicine": false
+  },
+  {
+   "country": "DE",
+   "typed": "   ",
+   "url": "https://ihreapotheken.de/",
+   "withMedicine": false
+  },
+  {
+   "country": "DE",
+   "typed": "\u0007\u001f",
+   "url": "https://ihreapotheken.de/",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": null,
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "Burana",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "  burana   400 mg ",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "Pänädöl forte",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "Ibuprofeeni/kodeiini 400 mg + 30 mg",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "a&b=c?d#e%f",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "D-vitamiini (20 µg) 'forte'! ~*",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "Bu\u0000rana\tforte\nretard",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "Para Tabs 500",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "Ｆｕｌｌ　ｗｉｄｔｈ",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "Ωmega 3 💊",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "   ",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "AT",
+   "typed": "\u0007\u001f",
+   "url": "https://www.apothekerkammer.at/apoapp",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": null,
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "Burana",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "  burana   400 mg ",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "Pänädöl forte",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "Ibuprofeeni/kodeiini 400 mg + 30 mg",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "a&b=c?d#e%f",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "D-vitamiini (20 µg) 'forte'! ~*",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "Bu\u0000rana\tforte\nretard",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "Para Tabs 500",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "Ｆｕｌｌ　ｗｉｄｔｈ",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "Ωmega 3 💊",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "   ",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "NO",
+   "typed": "\u0007\u001f",
+   "url": "https://www.apotek.no/kampanje/lagerstatus-i-apotek",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": null,
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "Burana",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "  burana   400 mg ",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "Pänädöl forte",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "Ibuprofeeni/kodeiini 400 mg + 30 mg",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "a&b=c?d#e%f",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "D-vitamiini (20 µg) 'forte'! ~*",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "Bu\u0000rana\tforte\nretard",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "Para Tabs 500",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "Ｆｕｌｌ　ｗｉｄｔｈ",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "Ωmega 3 💊",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yz",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "   ",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  },
+  {
+   "country": "IS",
+   "typed": "\u0007\u001f",
+   "url": "https://island.is/en/medicine-shortages-and-remedies-for-patients",
+   "withMedicine": false
+  }
+ ]
+}

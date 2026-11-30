@@ -21,6 +21,7 @@ enum AppClock {
 /// - `-select <n>`: with `-autostart`, the nth pharmacy of the results is picked, counting from 0: its sheet opens.
 /// - `-detail large`: that sheet starts fully up, not at half the screen.
 /// - `-details closed`: the pharmacy picked by `-select` is shown as it is with its sheet swiped down.
+/// - `-medicine open`: the medicine sheet opens by itself over the picked pharmacy's sheet, where its country has a stock service.
 /// - `-problem denied|unavailable|timeout|offline|failed|none|notCovered`: that view.
 /// - `-place <name>`: the place search opens and looks the name up, as if it had been typed and
 ///   submitted; `-place ""` only opens it. `-select` works after it too.

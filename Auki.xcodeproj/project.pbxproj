@@ -17,6 +17,7 @@
 		A0000000000000000000B008 /* week.json in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F00B /* week.json */; };
 		A0000000000000000000B009 /* guidance.json in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F00C /* guidance.json */; };
 		A0000000000000000000B00A /* guidance.json in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F00D /* guidance.json */; };
+		A0000000000000000000B00B /* medicine.json in Resources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F00E /* medicine.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,6 +51,7 @@
 		A0000000000000000000F00B /* week.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = week.json; path = Shared/vectors/week.json; sourceTree = SOURCE_ROOT; };
 		A0000000000000000000F00C /* guidance.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = guidance.json; path = Shared/vectors/guidance.json; sourceTree = SOURCE_ROOT; };
 		A0000000000000000000F00D /* guidance.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = guidance.json; path = Shared/guidance.json; sourceTree = SOURCE_ROOT; };
+		A0000000000000000000F00E /* medicine.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = medicine.json; path = Shared/vectors/medicine.json; sourceTree = SOURCE_ROOT; };
 		A0000000000000000000F101 /* Auki.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Auki.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A0000000000000000000F102 /* AukiTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AukiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A0000000000000000000F103 /* AukiUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AukiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -133,6 +135,7 @@
 				A0000000000000000000F006 /* ehditko.json */,
 				A0000000000000000000F00B /* week.json */,
 				A0000000000000000000F00C /* guidance.json */,
+				A0000000000000000000F00E /* medicine.json */,
 				A0000000000000000000F007 /* brand.ts */,
 				A0000000000000000000F00D /* guidance.json */,
 			);
@@ -276,6 +279,7 @@
 				A0000000000000000000B006 /* ehditko.json in Resources */,
 				A0000000000000000000B008 /* week.json in Resources */,
 				A0000000000000000000B009 /* guidance.json in Resources */,
+				A0000000000000000000B00B /* medicine.json in Resources */,
 				A0000000000000000000B007 /* brand.ts in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

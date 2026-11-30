@@ -23,6 +23,17 @@ struct PharmacySheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var glyphSize: CGFloat = 24
     @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 104
+    /// The country picked in the prescription banner, kept on the device; empty while none has been picked.
+    @AppStorage(HomeCountry.key) private var pickedHome = ""
+    @State private var medicineOpen = false
+
+    private let guidance = Guidance.bundled
+    /// What the details show by the pharmacy's country, from the web's export (`Details`).
+    private var details: Details? { guidance?.details }
+    /// Where the prescription is from: the one picked, else the device's region. Nobody is asked.
+    private var home: String? {
+        guidance.flatMap { HomeCountry.resolve(picked: pickedHome.isEmpty ? nil : pickedHome, region: HomeCountry.deviceRegion, in: $0) }
+    }
 
     var body: some View {
         ScrollView {
@@ -42,6 +53,7 @@ struct PharmacySheet: View {
                     .padding(.vertical, 16)
                     Rectangle().fill(Palette.hair).frame(height: 1)
                 }
+                dutySection
                 footnote
                     .padding(.top, facts.isEmpty ? 20 : 16)
                     .padding(.bottom, 28)
@@ -52,6 +64,22 @@ struct PharmacySheet: View {
         // The grabber stays at the sheet's edge while its content scrolls.
         .overlay(alignment: .top) { SheetGrabber(label: texts.showMore, action: onGrabber) }
         .tint(Palette.action)
+        .sheet(isPresented: $medicineOpen) {
+            if let details, let provider = details.provider(for: pharmacy.country) {
+                MedicineSheet(provider: provider, medicine: details.medicine, pharmacyName: name, phone: pharmacy.phone) { medicineOpen = false }
+                    .environment(\.texts, texts)
+                    .presentationDetents([.large])
+                    .presentationBackground(Palette.sheet)
+            }
+        }
+        #if DEBUG
+        // `-medicine open`: the medicine sheet opens by itself, where the pharmacy's country has a stock search.
+        .task {
+            guard DebugOptions.value("medicine") == "open", details?.provider(for: pharmacy.country) != nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            medicineOpen = true
+        }
+        #endif
     }
 
     private var pharmacy: TilePharmacy { row.pharmacy }
@@ -235,7 +263,95 @@ struct PharmacySheet: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("show-on-map")
             }
+
+            // Whether a medicine is in stock: the country's own service, where it has one the app may hand over to.
+            // Named as the sheet it opens, with where the check is made under the name. It asks nothing until it is pressed.
+            if let details, let provider = details.provider(for: pharmacy.country) {
+                Button {
+                    medicineOpen = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "magnifyingglass")
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(details.medicine.texts.title(texts.language))
+                                .multilineTextAlignment(.leading)
+                            Text(provider.texts.site(texts.language))
+                                .font(.subheadline)
+                                .foregroundStyle(Palette.meta)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("medicine")
+            }
         }
+    }
+
+    // MARK: The pharmacy on duty, where pharmacies take turns and this one is not open
+
+    @ViewBuilder
+    private var dutySection: some View {
+        if let details, let duty = details.duty(for: pharmacy.country, status: row.status) {
+            let words = details.duty.texts
+            let language = texts.language
+            VStack(alignment: .leading, spacing: 10) {
+                Text(words.title(language))
+                    .font(.headline)
+                    .foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
+                // Why this app's hours may miss it, and where no lookup exists, what a closed door shows.
+                Text(dutyWhy(duty, words))
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let lookup = duty.lookup, let url = URL(string: lookup.url(language)) {
+                    Button {
+                        openURL(url)
+                    } label: {
+                        DutyRow(icon: "magnifyingglass", title: (lookup.covers == "regions" ? words.regions : words.find)(language), sub: lookup.site, leaves: true)
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("duty-lookup")
+                }
+                if let phone = duty.phone, let call = URL(string: "tel:\(phone.tel)") {
+                    Button {
+                        openURL(call)
+                    } label: {
+                        DutyRow(icon: "phone", title: words.call(language).filling(["number": phone.shown]), sub: [words.callSub(language), phone.price?(language)].compactMap { $0 }.joined(separator: ". "), leaves: false)
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("duty-phone")
+                }
+                Text(dutySource(duty, words))
+                    .font(.footnote)
+                    .foregroundStyle(Palette.meta)
+                    .tint(Palette.action)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 16)
+        }
+    }
+
+    private func dutyWhy(_ duty: Details.Duty.Country, _ words: Details.Duty.Texts) -> String {
+        let country = guidance?.homeEntry(pharmacy.country)?.name(texts.language) ?? pharmacy.country
+        let why = words.why(texts.language).filling(["country": country])
+        return duty.lookup == nil && duty.door == true ? "\(why) \(words.door(texts.language))" : why
+    }
+
+    /// "Lähde: Saksan apteekkarijärjestöjen liitto ABDA, luettu 28.11.2026.", the publisher as a link to its page.
+    private func dutySource(_ duty: Details.Duty.Country, _ words: Details.Duty.Texts) -> AttributedString {
+        let line = words.source(texts.language).filling(["checked": texts.format.date(duty.source.checked)])
+        let parts = line.components(separatedBy: "{by}")
+        var text = AttributedString(parts.first ?? "")
+        var by = AttributedString(duty.source.by(texts.language))
+        by.link = URL(string: duty.source.url)
+        by.underlineStyle = .single
+        text.append(by)
+        text.append(AttributedString(parts.dropFirst().joined()))
+        return text
     }
 
     // MARK: What OpenStreetMap knows of it
@@ -261,7 +377,13 @@ struct PharmacySheet: View {
             facts.append(Fact(label: texts.phone, lines: [phone], digits: true))
         }
         if let address = pharmacy.email.flatMap(Handoff.emailAddress) {
-            facts.append(Fact(label: texts.email, lines: [address], link: URL(string: "mailto:\(address)")))
+            var fact = Fact(label: texts.email, lines: [address], link: URL(string: "mailto:\(address)"))
+            // A doctor can email the prescription here: abroad, where the research trip saw it work (`Details`).
+            if let details, let line = details.doctorEmail(country: pharmacy.country, email: pharmacy.email, home: home) {
+                let words = details.doctorEmail.texts, language = texts.language
+                fact.doctor = DoctorLine(address: line.address, copy: words.copy(language), copyLabel: words.copyLabel(language), copied: words.copied(language), sends: words.sends(language), label: words.field(language), field: line.field(language))
+            }
+            facts.append(fact)
         }
         if let website = pharmacy.website, let host = Handoff.websiteHost(website) {
             facts.append(Fact(label: texts.website, lines: [host], link: URL(string: website)))
@@ -299,8 +421,50 @@ private struct Fact: Identifiable {
     var digits = false
     /// Where pressing the value leads: the pharmacy's own email or website.
     var link: URL?
+    /// With the email: that a doctor can send the prescription there, and the way to copy the address.
+    var doctor: DoctorLine?
 
     var id: String { label }
+}
+
+/// The doctor's email line, as the web's `components/DoctorEmailParts.tsx`: the address to
+/// copy, the sentence, and the research trip's result under the label every such line has.
+struct DoctorLine {
+    var address: String
+    var copy: String
+    var copyLabel: String
+    var copied: String
+    var sends: String
+    var label: String
+    var field: String
+}
+
+/// A row of the duty lookup: what it is, where it leads, and whether it leaves the app.
+private struct DutyRow: View {
+    let icon: String
+    let title: String
+    let sub: String
+    let leaves: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .multilineTextAlignment(.leading)
+                if !sub.isEmpty {
+                    Text(sub)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.meta)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            Spacer(minLength: 0)
+            if leaves { Image(systemName: "arrow.up.forward.square") }
+        }
+        .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+    }
 }
 
 /// A label on the left and what it names on the right. With the largest text sizes the label stands above.
@@ -309,9 +473,50 @@ private struct FactRow: View {
     let labelWidth: CGFloat
     let stacked: Bool
 
+    @State private var copied = false
+
     var body: some View {
+        if let doctor = fact.doctor {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    row
+                    // Copies the address and does nothing else: no request, nothing kept.
+                    Button(copied ? doctor.copied : doctor.copy) {
+                        UIPasteboard.general.string = doctor.address
+                        copied = true
+                        AccessibilityNotification.Announcement(doctor.copied).post()
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            copied = false
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .padding(.vertical, -12)
+                    .accessibilityLabel(copied ? doctor.copied : doctor.copyLabel)
+                    .accessibilityIdentifier("copy-email")
+                }
+                // What a doctor can do with the address above, and what the trip saw of it.
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(doctor.sends)
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.ink)
+                    Text("\(Text(doctor.label).fontWeight(.semibold)) \(doctor.field)")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.meta)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("doctor-email")
+            }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-        layout {
+        return layout {
             Text(fact.label)
                 .font(.subheadline)
                 .foregroundStyle(Palette.meta)

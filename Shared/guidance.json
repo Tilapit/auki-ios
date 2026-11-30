@@ -1,5 +1,5 @@
 {
- "about": "Written by scripts/guidance.ts in Tilapit/auki from data/countries/ (npm run guidance). Do not edit: change data/countries/ and run it again. Texts are {fi, en}. pairs[home][here].e is the electronic prescription, .p the paper one; text and notes are places in texts and notes. card lists the counter card's formats for the pair, in the order the card offers them; without it there is no card. A home country the list does not have is \"XX\". There is nothing to say at home, nor in a country \"here\" does not list.",
+ "about": "Written by scripts/guidance.ts in Tilapit/auki from data/countries/ (npm run guidance). Do not edit: change data/countries/ and run it again. Texts are {fi, en}. pairs[home][here].e is the electronic prescription, .p the paper one; text and notes are places in texts and notes. card lists the counter card's formats for the pair, in the order the card offers them; without it there is no card. A home country the list does not have is \"XX\". There is nothing to say at home, nor in a country \"here\" does not list. details is what a pharmacy's details show by its country: medicine.providers (the stock search to hand over to, with link.search?parameter=<the name, as encodeURIComponent writes it> or link.plain), duty.countries (how pharmacies cover the hours when others are closed, and where the one on duty is found) and doctorEmail.countries (the research trip's result for an emailed prescription). A country without an entry gets nothing. Slots in braces are filled by the app.",
  "other": "XX",
  "homes": [
   {
@@ -36472,6 +36472,583 @@
    "CZ": "Tjeckien",
    "HU": "Ungern",
    "EE": "Estland"
+  }
+ },
+ "details": {
+  "medicine": {
+   "maxLength": 80,
+   "texts": {
+    "title": {
+     "fi": "Tarkista lääkkeen saatavuus",
+     "en": "Check a medicine's availability"
+    },
+    "short": {
+     "fi": "Lääkkeen saatavuus",
+     "en": "Medicine availability"
+    },
+    "label": {
+     "fi": "Lääkkeen nimi",
+     "en": "Name of the medicine"
+    },
+    "sent": {
+     "fi": "Nimi siirtyy laitteeltasi suoraan sivustolle {site}, kun avaat linkin. Sitä ei lähetetä tämän sovelluksen palvelimelle eikä tallenneta.",
+     "en": "The name goes from your device straight to {site} when you open the link. It is not sent to this app's server and is not saved."
+    },
+    "nothingSent": {
+     "fi": "Linkissä ei ole lääkkeen nimeä. Kirjoita se palvelun omaan hakuun: tämä sovellus ei kysy eikä näe sitä.",
+     "en": "The link carries no medicine's name. Type it into the service's own search: this app neither asks for it nor sees it."
+    },
+    "confirm": {
+     "fi": "Varastotieto on palvelun oma, eikä tämä sovellus näe sitä. Varmista apteekista ennen kuin lähdet.",
+     "en": "The stock information is the service's own, and this app does not see it. Check with the pharmacy before you go."
+    },
+    "confirmCall": {
+     "fi": "Varastotieto on palvelun oma, eikä tämä sovellus näe sitä. Varmista apteekista ennen kuin lähdet: {phone}.",
+     "en": "The stock information is the service's own, and this app does not see it. Check with the pharmacy before you go: {phone}."
+    },
+    "coverage": {
+     "most": {
+      "fi": "Mukana ovat useimmat apteekit, eivät kaikki.",
+      "en": "Most pharmacies take part, not all."
+     },
+     "some": {
+      "fi": "Mukana on vain osa apteekeista.",
+      "en": "Only some pharmacies take part."
+     },
+     "chain": {
+      "fi": "Mukana ovat vain ketjun omat apteekit.",
+      "en": "Only the chain's own pharmacies take part."
+     }
+    }
+   },
+   "providers": {
+    "FI": {
+     "id": "apteekkiFi",
+     "hosts": [
+      "www.apteekki.fi"
+     ],
+     "channel": "web",
+     "coverage": "most",
+     "takesMedicine": true,
+     "link": {
+      "plain": "https://www.apteekki.fi/laakehaku.html",
+      "search": "https://www.apteekki.fi/laakehaku.html",
+      "parameter": "ehto"
+     },
+     "checked": "2026-11-25",
+     "texts": {
+      "site": {
+       "fi": "apteekki.fi",
+       "en": "apteekki.fi"
+      },
+      "intro": {
+       "fi": "Suomessa lääkkeen saatavuuden apteekeittain näyttää Lääkehaku, jota ylläpitää Suomen Apteekkariliitto.",
+       "en": "In Finland, Lääkehaku shows pharmacy by pharmacy whether a medicine is in stock. It is run by the Association of Finnish Pharmacies."
+      },
+      "hint": {
+       "fi": "Lääkehaku hakee valmisteen nimellä tai Vnr-numerolla. Kirjoita pelkkä nimi, ilman vahvuutta.",
+       "en": "Lääkehaku searches by product name or Vnr number. Type the name alone, without the strength."
+      },
+      "open": {
+       "fi": "Avaa apteekki.fi",
+       "en": "Open apteekki.fi"
+      },
+      "steps": {
+       "lead": {
+        "fi": "Tämän apteekin varaston näet sivustolla näin:",
+        "en": "The site is in Finnish. To see this pharmacy's stock there:"
+       },
+       "pick": {
+        "fi": "Paina oikean pakkauksen kohdalla ”{price}”.",
+        "en": "Next to the right pack, press “{price}” (availability and price)."
+       },
+       "press": {
+        "fi": "Paina ”{button}” ja salli sijainti.",
+        "en": "Press “{button}” (find the nearest pharmacy) and allow location."
+       },
+       "find": {
+        "fi": "Etsi listasta {pharmacy}. Sen kohdalla {column}-sarakkeessa lukee {yes} tai {no}.",
+        "en": "Find {pharmacy} in the list. Its “{column}” (in stock) column says “{yes}” (yes) or “{no}” (no)."
+       }
+      },
+      "words": {
+       "price": {
+        "fi": "Saatavuus ja hinta",
+        "en": "Saatavuus ja hinta"
+       },
+       "button": {
+        "fi": "Etsi lähin apteekki",
+        "en": "Etsi lähin apteekki"
+       },
+       "column": {
+        "fi": "Varastossa",
+        "en": "Varastossa"
+       },
+       "yes": {
+        "fi": "Kyllä",
+        "en": "Kyllä"
+       },
+       "no": {
+        "fi": "Ei",
+        "en": "Ei"
+       }
+      }
+     }
+    },
+    "DE": {
+     "id": "ihreApotheken",
+     "hosts": [
+      "ihreapotheken.de"
+     ],
+     "channel": "web",
+     "coverage": "some",
+     "takesMedicine": true,
+     "link": {
+      "plain": "https://ihreapotheken.de/",
+      "search": "https://ihreapotheken.de/suche",
+      "parameter": "search"
+     },
+     "checked": "2026-11-25",
+     "texts": {
+      "site": {
+       "fi": "ihreapotheken.de",
+       "en": "ihreapotheken.de"
+      },
+      "intro": {
+       "fi": "Saksassa ei ole kaikkien apteekkien yhteistä varastohakua. IhreApotheken.de on palvelu, jossa lääkkeen voi varata valitsemastaan apteekista.",
+       "en": "Germany has no stock search that covers every pharmacy. IhreApotheken.de is a service for reserving a medicine at a pharmacy you choose."
+      },
+      "open": {
+       "fi": "Avaa ihreapotheken.de",
+       "en": "Open ihreapotheken.de"
+      }
+     }
+    },
+    "AT": {
+     "id": "apoApp",
+     "hosts": [
+      "www.apothekerkammer.at"
+     ],
+     "channel": "app",
+     "coverage": "most",
+     "takesMedicine": false,
+     "link": {
+      "plain": "https://www.apothekerkammer.at/apoapp"
+     },
+     "checked": "2026-11-25",
+     "texts": {
+      "site": {
+       "fi": "apothekerkammer.at",
+       "en": "apothekerkammer.at"
+      },
+      "intro": {
+       "fi": "Itävallassa lääkkeen saatavuuden apteekeittain näyttää ApoApp, Itävallan apteekkarikamarin sovellus. Verkossa hakua ei ole.",
+       "en": "In Austria, ApoApp, the app of the Austrian Chamber of Pharmacists, shows pharmacy by pharmacy whether a medicine is in stock. There is no search on the web."
+      },
+      "note": {
+       "fi": "Suomen App Storessa sovellusta ei ole (tarkistettu {date}).",
+       "en": "The app is not in the Finnish App Store (checked {date})."
+      },
+      "open": {
+       "fi": "Avaa apothekerkammer.at",
+       "en": "Open apothekerkammer.at"
+      }
+     }
+    },
+    "NO": {
+     "id": "apotekNo",
+     "hosts": [
+      "www.apotek.no"
+     ],
+     "channel": "web",
+     "coverage": "most",
+     "takesMedicine": false,
+     "link": {
+      "plain": "https://www.apotek.no/kampanje/lagerstatus-i-apotek"
+     },
+     "checked": "2026-11-25",
+     "texts": {
+      "site": {
+       "fi": "apotek.no",
+       "en": "apotek.no"
+      },
+      "intro": {
+       "fi": "Norjassa ei ole kaikkien apteekkien yhteistä varastohakua. Norjan apteekkiyhdistyksen sivu neuvoo, miten reseptilääkkeen saatavuus tarkistetaan apteekkiketjujen omilta sivuilta.",
+       "en": "Norway has no stock search that covers every pharmacy. The Norwegian Pharmacy Association's page explains how to check a prescription medicine's stock on each pharmacy chain's own site."
+      },
+      "open": {
+       "fi": "Avaa apotek.no",
+       "en": "Open apotek.no"
+      }
+     }
+    },
+    "IS": {
+     "id": "islandIs",
+     "hosts": [
+      "island.is"
+     ],
+     "channel": "web",
+     "takesMedicine": false,
+     "link": {
+      "plain": "https://island.is/en/medicine-shortages-and-remedies-for-patients"
+     },
+     "checked": "2026-11-27",
+     "texts": {
+      "site": {
+       "fi": "island.is",
+       "en": "island.is"
+      },
+      "intro": {
+       "fi": "Islannin lääkevirasto kertoo, ettei sillä ole ajantasaista tietoa apteekkien varastoista. Viraston englanninkielinen sivu neuvoo, mitä tehdä, kun lääkettä ei saa apteekista: henkilökunta voi tarkistaa, onko sitä toisessa apteekissa.",
+       "en": "The Icelandic Medicines Agency says it has no real-time view of what pharmacies have in stock. Its page for patients says what to do when a medicine is not available: the pharmacy's staff can check whether another pharmacy has it."
+      },
+      "note": {
+       "fi": "Sivulta pääsee viraston lääkeluetteloon, josta näkee, onko lääkkeestä ilmoitettu saatavuushäiriö.",
+       "en": "The page leads to the agency's medicine catalogue, which shows whether a shortage has been reported for a medicine."
+      },
+      "open": {
+       "fi": "Avaa island.is",
+       "en": "Open island.is"
+      }
+     }
+    }
+   }
+  },
+  "duty": {
+   "texts": {
+    "title": {
+     "fi": "Päivystävä apteekki",
+     "en": "Duty pharmacy"
+    },
+    "why": {
+     "fi": "{country}: apteekit päivystävät vuorotellen, kun muut ovat kiinni. Vuoro ei näy näissä aukioloajoissa.",
+     "en": "{country}: pharmacies take turns to stay open when the others are closed. Whose turn it is does not show in these opening hours."
+    },
+    "find": {
+     "fi": "Hae päivystävä apteekki",
+     "en": "Find the duty pharmacy"
+    },
+    "regions": {
+     "fi": "Päivystävät apteekit alueittain",
+     "en": "Duty pharmacies by region"
+    },
+    "call": {
+     "fi": "Soita {number}",
+     "en": "Call {number}"
+    },
+    "callSub": {
+     "fi": "Kertoo päivystävän apteekin",
+     "en": "Tells which pharmacy is on duty"
+    },
+    "turns": {
+     "fi": "apteekit päivystävät vuorotellen",
+     "en": "pharmacies take turns"
+    },
+    "door": {
+     "fi": "Suljetun apteekin ovessa kerrotaan, mikä apteekki päivystää.",
+     "en": "A closed pharmacy posts the one on duty at its door."
+    },
+    "source": {
+     "fi": "Lähde: {by}, luettu {checked}.",
+     "en": "Source: {by}, read on {checked}."
+    }
+   },
+   "countries": {
+    "DE": {
+     "kind": "rotating",
+     "lookup": {
+      "url": {
+       "fi": "https://www.aponet.de/notdienstsuche",
+       "en": "https://www.aponet.de/notdienstsuche"
+      },
+      "site": "aponet.de",
+      "covers": "country"
+     },
+     "phone": {
+      "tel": "08000022833",
+      "shown": "0800 00 22 8 33",
+      "price": {
+       "fi": "Maksuton lankapuhelimesta",
+       "en": "Free from a landline"
+      }
+     },
+     "door": true,
+     "source": {
+      "by": {
+       "fi": "Saksan apteekkarijärjestöjen liitto ABDA",
+       "en": "ABDA, the union of Germany’s pharmacists’ associations"
+      },
+      "url": "https://www.aponet.de/notdienstsuche",
+      "checked": "2026-11-28"
+     }
+    },
+    "AT": {
+     "kind": "rotating",
+     "lookup": {
+      "url": {
+       "fi": "https://www.apothekerkammer.at/apothekensuche",
+       "en": "https://www.apothekerkammer.at/apothekensuche"
+      },
+      "site": "apothekerkammer.at",
+      "covers": "country"
+     },
+     "source": {
+      "by": {
+       "fi": "Itävallan apteekkarikamari",
+       "en": "the Austrian Chamber of Pharmacists"
+      },
+      "url": "https://www.apothekerkammer.at/apothekensuche",
+      "checked": "2026-11-28"
+     }
+    },
+    "ES": {
+     "kind": "rotating",
+     "lookup": {
+      "url": {
+       "fi": "https://www.farmaceuticos.com/farmacias-de-guardia/",
+       "en": "https://www.farmaceuticos.com/farmacias-de-guardia/"
+      },
+      "site": "farmaceuticos.com",
+      "covers": "country"
+     },
+     "source": {
+      "by": {
+       "fi": "Espanjan apteekkarikollegioiden yleisneuvosto",
+       "en": "the General Council of Spain’s Colleges of Pharmacists"
+      },
+      "url": "https://www.farmaceuticos.com/farmacias-de-guardia/",
+      "checked": "2026-11-28"
+     }
+    },
+    "GR": {
+     "kind": "rotating",
+     "door": true,
+     "source": {
+      "by": {
+       "fi": "Kreikan apteekkariliitto PFS",
+       "en": "the Panhellenic Pharmaceutical Association"
+      },
+      "url": "https://pfs.gr/%CF%80%CE%B1%CF%81%CE%AC%CE%BD%CE%BF%CE%BC%CE%B7-%CE%BB%CE%B5%CE%B9%CF%84%CE%BF%CF%85%CF%81%CE%B3%CE%AF%CE%B1-%CF%86%CE%B1%CF%81%CE%BC%CE%B1%CE%BA%CE%B5%CE%AF%CF%89%CE%BD-%CE%BA%CE%B1%CF%84%CE%AC/",
+      "updated": "2024-11-04",
+      "checked": "2026-11-28"
+     }
+    },
+    "FR": {
+     "kind": "rotating",
+     "lookup": {
+      "url": {
+       "fi": "https://www.3237.fr/",
+       "en": "https://www.3237.fr/"
+      },
+      "site": "3237.fr",
+      "covers": "country"
+     },
+     "phone": {
+      "tel": "3237",
+      "shown": "3237",
+      "price": {
+       "fi": "0,35 € minuutilta",
+       "en": "€0.35 a minute"
+      }
+     },
+     "source": {
+      "by": {
+       "fi": "ARS Occitanie, Ranskan valtion alueellinen terveysvirasto",
+       "en": "ARS Occitanie, a regional health agency of the French state"
+      },
+      "url": "https://www.occitanie.ars.sante.fr/trouver-une-pharmacie-de-garde-pres-de-chez-moi-0",
+      "updated": "2026-04-01",
+      "checked": "2026-11-28"
+     }
+    },
+    "BE": {
+     "kind": "rotating",
+     "lookup": {
+      "url": {
+       "fi": "https://www.pharmacie.be/",
+       "en": "https://www.pharmacie.be/"
+      },
+      "site": "pharmacie.be",
+      "covers": "country"
+     },
+     "door": true,
+     "source": {
+      "by": {
+       "fi": "Belgian apteekkarien ammattikunta Orde der Apothekers",
+       "en": "the Belgian Order of Pharmacists"
+      },
+      "url": "https://ordederapothekers.be/deontologie/adviezen/regeling-van-de-wachtdienst-en-vervanging",
+      "updated": "2016-12-21",
+      "checked": "2026-11-28"
+     }
+    },
+    "LU": {
+     "kind": "rotating",
+     "lookup": {
+      "url": {
+       "fi": "https://pharmacie.lu/pharmacies/garde",
+       "en": "https://pharmacie.lu/pharmacies/garde"
+      },
+      "site": "pharmacie.lu",
+      "covers": "country"
+     },
+     "source": {
+      "by": {
+       "fi": "Luxemburgin terveysministeriö",
+       "en": "Luxembourg’s Ministry of Health and Social Security"
+      },
+      "url": "https://santesecu.public.lu/en/urgences-gardes/services-garde/pharmacie.html",
+      "updated": "2025-10-14",
+      "checked": "2026-11-28"
+     }
+    },
+    "SK": {
+     "kind": "rotating",
+     "lookup": {
+      "url": {
+       "fi": "https://www.e-vuc.sk/",
+       "en": "https://www.e-vuc.sk/"
+      },
+      "site": "e-vuc.sk",
+      "covers": "regions"
+     },
+     "source": {
+      "by": {
+       "fi": "Slovakian itsehallintoalueiden portaali e-VÚC",
+       "en": "e-VÚC, the portal of Slovakia’s self-governing regions"
+      },
+      "url": "https://www.e-vuc.sk/e-vuc/pre-prevadzkovatelov-lekarni/rozpisy-lekarenskej-pohotovostnej-sluzby.html?page_id=81502",
+      "checked": "2026-11-28"
+     }
+    },
+    "HU": {
+     "kind": "rotating",
+     "door": true,
+     "source": {
+      "by": {
+       "fi": "Unkarin kansanterveys- ja lääkekeskus NNGYK",
+       "en": "NNGYK, Hungary’s National Centre for Public Health and Pharmacy"
+      },
+      "url": "https://nngyk.gov.hu/hu/tovabbi-hirek/unnepi-nyitvatartas-es-ugyeleti-rend-a-gyogyszertarakban.html",
+      "updated": "2026-04-01",
+      "checked": "2026-11-28"
+     }
+    },
+    "CY": {
+     "kind": "rotating",
+     "source": {
+      "by": {
+       "fi": "Kyproksen terveysministeriön lääkepalvelut",
+       "en": "the Pharmaceutical Services of Cyprus’s Ministry of Health"
+      },
+      "url": "https://www.data.gov.cy/el/dataset/katalogos-diimereyonton-farmakeion",
+      "updated": "2026-10-03",
+      "checked": "2026-11-28"
+     }
+    },
+    "MT": {
+     "kind": "rotating",
+     "lookup": {
+      "url": {
+       "fi": "https://medicinesauthority.gov.mt/pharmacyroster?l=1",
+       "en": "https://medicinesauthority.gov.mt/pharmacyroster?l=1"
+      },
+      "site": "medicinesauthority.gov.mt",
+      "covers": "country"
+     },
+     "source": {
+      "by": {
+       "fi": "Maltan lääkevirasto",
+       "en": "the Malta Medicines Authority"
+      },
+      "url": "https://medicinesauthority.gov.mt/pharmacyroster?l=1",
+      "checked": "2026-11-28"
+     }
+    },
+    "PT": {
+     "kind": "rotating",
+     "door": true,
+     "source": {
+      "by": {
+       "fi": "Portugalin lääkevirasto INFARMED",
+       "en": "INFARMED, Portugal’s medicines agency"
+      },
+      "url": "https://www.infarmed.pt/documents/15786/1067254/029-D_Port%20277_2012.pdf",
+      "updated": "2013-01-11",
+      "checked": "2026-11-28"
+     }
+    },
+    "DK": {
+     "kind": "fixed",
+     "source": {
+      "by": {
+       "fi": "Tanskan lääkevirasto",
+       "en": "the Danish Medicines Agency"
+      },
+      "url": "https://laegemiddelstyrelsen.dk/da/apoteker/apoteker/vagttjeneste/",
+      "updated": "2026-01-02",
+      "checked": "2026-11-28"
+     }
+    }
+   }
+  },
+  "doctorEmail": {
+   "texts": {
+    "sends": {
+     "fi": "Lääkäri voi lähettää reseptin tähän apteekkiin sähköpostilla, jos apteekki hyväksyy sen.",
+     "en": "A doctor can email the prescription to this pharmacy, if the pharmacy accepts it."
+    },
+    "copy": {
+     "fi": "Kopioi",
+     "en": "Copy"
+    },
+    "copyLabel": {
+     "fi": "Kopioi sähköpostiosoite",
+     "en": "Copy email address"
+    },
+    "copied": {
+     "fi": "Kopioitu",
+     "en": "Copied"
+    },
+    "field": {
+     "fi": "Suomalaisella reseptillä.",
+     "en": "With a prescription from Finland."
+    }
+   },
+   "countries": {
+    "HR": {
+     "fi": "Kokeiltu Zagrebissa 11/2026, 5 apteekkia: varmin tapa oli, että lääkäri lähettää reseptin sähköpostilla ja apteekki tulostaa ja leimaa sen.",
+     "en": "Tried in Zagreb, 11/2026, 5 pharmacies: the safest route was for the doctor to email the prescription, and for the pharmacy to print and stamp it."
+    },
+    "PT": {
+     "fi": "Kokeiltu Lissabonissa 11/2026, 6 apteekkia: apteekkiin sähköpostilla lähetetty PDF-resepti kävi.",
+     "en": "Tried in Lisbon, 11/2026, 6 pharmacies: a PDF of the prescription emailed to the pharmacy was accepted."
+    },
+    "DE": {
+     "fi": "Kokeiltu Münchenissä 11/2026: lääkärin sähköposti tai faksi kävi 5/5 apteekissa. Berliinissä sähköposti kävi 1/3 apteekissa.",
+     "en": "Tried in Munich, 11/2026: a doctor’s email or fax was accepted at 5 of 5 pharmacies. In Berlin email was accepted at 1 of 3."
+    },
+    "AT": {
+     "fi": "Kokeiltu Wienissä 11/2026: 1/4 apteekista sanoi, että lääkärin sähköposti käy.",
+     "en": "Tried in Vienna, 11/2026: 1 of 4 pharmacies said a doctor’s email works."
+    },
+    "CH": {
+     "fi": "Kokeiltu Zürichissä 11/2026: sähköpostilla lähetetty resepti kävi 3/3 apteekissa.",
+     "en": "Tried in Zürich, 11/2026: a prescription sent by email was accepted at 3 of 3 pharmacies."
+    },
+    "IT": {
+     "fi": "Kokeiltu Milanossa 11/2026, 4 apteekkia: sähköpostilla lähetetty resepti kävi.",
+     "en": "Tried in Milan, 11/2026, 4 pharmacies: a prescription sent by email was accepted."
+    },
+    "SI": {
+     "fi": "Kokeiltu Ljubljanassa 11/2026: sähköpostilla lähetetty resepti kävi 2/3 apteekissa.",
+     "en": "Tried in Ljubljana, 11/2026: a prescription sent by email was accepted at 2 of 3 pharmacies."
+    },
+    "SK": {
+     "fi": "Kokeiltu Bratislavassa 11/2026, 6 apteekkia: useampi hyväksyi lääkärin sähköpostilla lähettämän reseptin.",
+     "en": "Tried in Bratislava, 11/2026, 6 pharmacies: several accepted a prescription emailed by the doctor."
+    }
+   }
   }
  }
 }
