@@ -126,6 +126,17 @@ struct Listing: Equatable, Sendable {
         return rows
     }
 
+    /// The pharmacy the card leads with when nothing is picked: the nearest open one, or the one that opens first.
+    var headed: Row? { lead ?? firstToOpen }
+
+    /// The picked pharmacy, when it is another than the one the card leads with: the card then
+    /// shows it, with the way back to the nearest. Nil when nothing is picked, when the pick is
+    /// the card's own pharmacy, and when the pick is no longer among the results.
+    func picked(_ id: String?) -> Row? {
+        guard let id, id != headed?.id else { return nil }
+        return all.first { $0.id == id }
+    }
+
     /// The town the results are in, as the web's `placeLabel`: the one the nearest three that name
     /// a town agree on. Nil when they name none or differ, and the bar then says "Lähelläsi".
     var town: String? {

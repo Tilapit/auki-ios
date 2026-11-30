@@ -68,6 +68,13 @@ struct Texts: Sendable {
     func pharmacyCount(_ count: Int) -> String {
         count == 1 ? pick("1 apteekki", "1 pharmacy") : pick("\(count) apteekkia", "\(count) pharmacies")
     }
+    /// The card's label when it shows a pharmacy the user picked, not the nearest open one.
+    var picked: String { pick("Valitsemasi apteekki", "The pharmacy you picked") }
+    /// The one press back from a picked pharmacy: to the nearest open one, or to the one that opens first when nothing is open.
+    var backToNearestOpen: String { pick("Palaa lähimpään auki olevaan", "Back to the nearest open one") }
+    var backToFirstToOpen: String { pick("Palaa ensimmäisenä avautuvaan", "Back to the one that opens first") }
+    /// What the map says of the route it draws, to VoiceOver.
+    func routeOnMap(_ name: String) -> String { pick("Kävelyreitti: \(name)", "Walking route: \(name)") }
     /// The sheet's grabber says what a press does.
     var showMore: String { pick("Näytä lisää", "Show more") }
     var showLess: String { pick("Näytä vähemmän", "Show less") }

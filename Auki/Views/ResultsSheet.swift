@@ -14,6 +14,8 @@ struct ResultsSheet: View {
     let onSelect: (Row) -> Void
     /// A press on a card: its pharmacy's details in full.
     let onOpen: (Row) -> Void
+    /// "Palaa lähimpään auki olevaan": the pick is let go, and the card and the route are the nearest one's again.
+    let onNearest: () -> Void
     /// "Muut lähellä": the list.
     let onExpand: () -> Void
     /// The grabber pressed: one place up, or down from the list.
@@ -156,7 +158,20 @@ struct ResultsSheet: View {
     /// The card: the nearest open pharmacy. When nothing nearby is open, the one that opens first, and 112.
     @ViewBuilder
     private var card: some View {
-        if let lead = listing.lead {
+        if let pick = listing.picked(model.selectedID) {
+            // A pharmacy the user picked stays on the card, with its route on the map, until another
+            // is picked or the one press under it goes back to the nearest.
+            VStack(alignment: .leading, spacing: 14) {
+                LeadCard(
+                    label: texts.picked, row: pick, now: now,
+                    ehditko: pick.walk.map { Ehditko.answer(status: pick.status, walkMin: $0.minutes, now: now) } ?? .none,
+                    selected: true, first: true, onOpen: { onOpen(pick) }
+                ) { onSelect(pick) }
+                if let nearest = listing.headed {
+                    BackToNearest(title: listing.lead == nil ? texts.backToFirstToOpen : texts.backToNearestOpen, row: nearest, action: onNearest)
+                }
+            }
+        } else if let lead = listing.lead {
             VStack(alignment: .leading, spacing: 14) {
                 LeadCard(label: texts.nearestOpen, row: lead, now: now, ehditko: listing.ehditko, selected: lead.id == model.selectedID, first: true, onOpen: { onOpen(lead) }) { onSelect(lead) }
                 // Too late for the one that is open: the next one a walk still reaches in time.
@@ -177,6 +192,37 @@ struct ResultsSheet: View {
                 EmergencyLink()
             }
         }
+    }
+}
+
+/// The one press back from a picked pharmacy to the one the results lead with: what it does, and which pharmacy that is.
+private struct BackToNearest: View {
+    let title: String
+    let row: Row
+    let action: () -> Void
+
+    @Environment(\.texts) private var texts
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.body.weight(.semibold))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .multilineTextAlignment(.leading)
+                    Text("\(row.pharmacy.name ?? texts.fallbackName) · \(texts.travel(row).primary)")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.meta)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .accessibilityIdentifier("back-to-nearest")
     }
 }
 
@@ -304,11 +350,19 @@ private struct LeadCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(label)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Palette.meta)
-                .accessibilityAddTraits(.isHeader)
-                .allowsHitTesting(false)
+            HStack(alignment: .firstTextBaseline) {
+                Text(label)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Palette.meta)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 12)
+                // The card opens: said by a chevron in its corner, where it takes no room from the name.
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.meta)
+                    .accessibilityHidden(true)
+            }
+            .allowsHitTesting(false)
 
             HStack(alignment: .top, spacing: 12) {
                 CrossGlyph(kind: row.glyph, size: compact ? compactGlyphSize : glyphSize)
@@ -350,12 +404,6 @@ private struct LeadCard: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(travel.spoken)
                 }
-                // The card opens: said by a chevron after how far it is, as on the web.
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.meta)
-                    .padding(.top, compact ? 4 : 10)
-                    .accessibilityHidden(true)
             }
             .accessibilityElement(children: .combine)
             .allowsHitTesting(false)
