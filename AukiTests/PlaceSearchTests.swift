@@ -119,7 +119,9 @@ struct PlaceSearchTests {
         #expect(Texts(.en).lookupNote(model.lookup)?.title == "The search didn't answer in time")
         #expect(model.place == nil)
 
-        // "Yritä uudelleen": the same name again, and this time Apple answers.
+        // "Yritä uudelleen": the same name again, and this time Apple answers. The retry gets the
+        // time it has in the app: a fifth of a second is too little for a slow machine's results (CI, 30 Nov 2026).
+        model.placeLimit = Config.placeSearchSeconds
         await model.searchPlace("Stockholm")
         #expect(finder.asked == ["Stockholm", "Stockholm"])
         #expect(model.phase == .results)

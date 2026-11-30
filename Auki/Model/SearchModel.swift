@@ -86,7 +86,8 @@ final class SearchModel {
     private let walking: WalkingSource
     private let walkingWait: Double
     private let places: PlaceFinding
-    private let placeLimit: Double
+    /// How long a place search may take in all, in seconds (`searchPlace`). A test gives its own, and changes it between two searches.
+    var placeLimit: Double
     /// Apple's answers by pharmacy id, in memory, for the next search from about the same place (`Walking.Remembered`).
     private var remembered: [String: Walking.Remembered] = [:]
     private let clock: @Sendable () -> Int
