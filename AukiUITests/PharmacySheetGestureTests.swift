@@ -21,7 +21,7 @@ final class PharmacySheetGestureTests: XCTestCase {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 60.1689, longitude: 24.9316))
         let app = XCUIApplication()
         // A prescription from Finland, at home in Kamppi: no prescription banner between the card and the list.
-        app.launchArguments = ["-autostart", "-detent", results, "-AppleLanguages", "(fi)", "-home", "FI"] + more
+        app.launchArguments = ["-autostart", "-detent", results, "-AppleLanguages", "(fi)", "-home", "FI"] + Afternoon.arguments + more
         app.launch()
         XCTAssertTrue(
             app.staticTexts["results-title"].waitForExistence(timeout: 30),
@@ -152,17 +152,18 @@ final class PharmacySheetGestureTests: XCTestCase {
         let first = name.label
         let top = name.frame.minY
 
-        // A marker of another pharmacy, in the part of the map that shows above the sheet.
-        let other = app.buttons.matching(identifier: "marker").allElementsBoundByIndex.first {
-            $0.isHittable && $0.frame.maxY < top - 24 && $0.frame.minY > 120 && !$0.label.hasPrefix(first)
-        }
-        let marker = try XCTUnwrap(other, "No other pharmacy's marker shows above the sheet")
-        let label = marker.label
-        marker.tap()
+        // A marker of another pharmacy, in the part of the map that shows above the sheet, clear of
+        // the picked one. Pressed where it was read: an element found by its place in a list may be
+        // another one when it is looked up again for the press.
+        let screen = try MapScreen.read(app)
+        let picked = try XCTUnwrap(screen.markers.first { $0.key == screen.picked }?.value)
+        let others = screen.markersInView(top: 140).filter { $0.label != screen.picked && $0.frame.midY < top - 40 && !$0.label.hasPrefix(first) && hypot($0.frame.midX - picked.midX, $0.frame.midY - picked.midY) > 40 }
+        let other = try XCTUnwrap(others.first, "No other pharmacy's marker shows above the sheet")
+        tap(CGPoint(x: other.frame.midX, y: other.frame.midY))
         settle()
 
         XCTAssertNotEqual(name.label, first, "The sheet names the pharmacy that was pressed")
-        XCTAssertTrue(label.hasPrefix(name.label), "\(label) / \(name.label)")
+        XCTAssertTrue(screen.markers.keys.contains { $0.hasPrefix(name.label) }, name.label)
         XCTAssertTrue(atHalf(name, app), "The sheet stays at half the screen")
         XCTAssertTrue(app.buttons["marker-picked"].label.hasPrefix(name.label))
     }
@@ -186,5 +187,135 @@ final class PharmacySheetGestureTests: XCTestCase {
         app.buttons["close"].tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5), "The close button closes the sheet")
         XCTAssertTrue(app.buttons["lead-card"].isHittable)
+    }
+
+    // MARK: One movement: the sheet's
+
+    /// A tap at a point of the screen.
+    private func tap(_ point: CGPoint) {
+        Touch.perform([[(point, 0), (point, 0.08)]])
+    }
+
+    /// The point of the map above the sheet that is farthest from every marker.
+    private func bareMap(_ screen: MapScreen) throws -> CGPoint {
+        var best: (point: CGPoint, distance: CGFloat)?
+        for y in stride(from: CGFloat(150), through: screen.sheetTop - 30, by: 12) {
+            for x in stride(from: CGFloat(40), through: screen.size.width - 80, by: 12) {
+                let point = CGPoint(x: x, y: y)
+                let distance = screen.markers.values.map { hypot($0.midX - x, $0.midY - y) }.min() ?? .infinity
+                if distance > best?.distance ?? 0 { best = (point, distance) }
+            }
+        }
+        let found = try XCTUnwrap(best)
+        try XCTSkipUnless(found.distance > 40, "Markers everywhere: no bare map to tap")
+        return found.point
+    }
+
+    private func assertSameMap(_ a: MapScreen, _ b: MapScreen, _ what: String) {
+        for (label, frame) in a.markers where label != a.picked && label != b.picked {
+            guard let other = b.markers[label] else { continue }
+            XCTAssertLessThan(hypot(frame.midX - other.midX, frame.midY - other.midY), 2, "\(what): \(label)")
+        }
+        if let dot = a.dot, let other = b.dot { XCTAssertLessThan(hypot(dot.midX - other.midX, dot.midY - other.midY), 2, "\(what): the position") }
+    }
+
+    /// Brings the map out with a pinch, when few markers show above the sheet.
+    private func bringOut(_ app: XCUIApplication) throws {
+        settle()
+        let screen = try MapScreen.read(app)
+        guard screen.markersInView(top: 140).count < 6 else { return }
+        let low = CGPoint(x: screen.size.width / 2, y: screen.sheetTop - 90)
+        Touch.perform(Touch.pinch(CGPoint(x: low.x - 90, y: low.y - 10), CGPoint(x: low.x + 90, y: low.y + 10), by: 0.4, over: 0.5))
+        settle()
+    }
+
+    /// The results as the app itself frames them, which MapKit would frame anew whenever a sheet covers more or less of the map.
+    func testFromTheFirstFramingThePharmacyOfTheCardOpensAndClosesWithTheMapStandingStill() throws {
+        let app = launch()
+        settle()
+        let before = try MapScreen.read(app)
+        let route = app.buttons["lead-route"]
+        XCTAssertTrue(route.exists, "The nearest pharmacy is open at three in the afternoon")
+        route.tap()
+        let name = app.staticTexts["pharmacy-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        settle()
+        let opened = try MapScreen.read(app)
+        let marker = try XCTUnwrap(before.markers.first { $0.key == opened.picked }?.value, "The nearest pharmacy's marker is in the first view")
+        if marker.midY < before.size.height * 0.47 - 52 {
+            assertSameMap(before, opened, "It shows above its sheet: the map stands still")
+        } else {
+            XCTAssertLessThan(try XCTUnwrap(opened.markers[opened.picked ?? ""]).midY, opened.sheetTop - 20, "It stands above its sheet")
+        }
+        app.buttons["close"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        settle()
+        let closed = try MapScreen.read(app)
+        assertSameMap(opened, closed, "Closed, the map stands still")
+        XCTAssertEqual(closed.sheetTop, before.sheetTop, accuracy: 2, "And the results' sheet is where it was")
+    }
+
+    func testAMarkerInViewOpensAndClosesWithTheMapStandingStill() throws {
+        let app = launch()
+        try bringOut(app)
+        let before = try MapScreen.read(app)
+        // In view above where the pharmacy's sheet will be, at half the screen.
+        let half = before.size.height * 0.47
+        let marker = try XCTUnwrap(before.markersInView(top: 140).first { $0.frame.midY < half - 60 }, "No marker shows in the upper half")
+        tap(CGPoint(x: marker.frame.midX, y: marker.frame.midY))
+        let name = app.staticTexts["pharmacy-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        settle()
+        let opened = try MapScreen.read(app)
+        assertSameMap(before, opened, "Opened, the map stands still")
+
+        // A tap on bare map, off every marker, closes it as a pull down does.
+        tap(try bareMap(opened))
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5), "A tap off the markers closes the pharmacy's sheet")
+        settle()
+        let closed = try MapScreen.read(app)
+        assertSameMap(opened, closed, "Closed, the map stands still")
+        XCTAssertNotNil(closed.picked, "The pharmacy stays picked")
+        // The results are at their card again, not scrolled to a row of the list.
+        XCTAssertTrue(app.buttons["lead-card"].isHittable, "The card leads the results")
+        XCTAssertGreaterThan(app.buttons["lead-card"].frame.minY, closed.sheetTop)
+        // And a tap off the markers with no sheet up does nothing.
+        tap(try bareMap(closed))
+        settle()
+        assertSameMap(closed, try MapScreen.read(app), "Tapped with no pharmacy's sheet up, the map stands still")
+    }
+
+    func testAMarkerThatWouldBeUnderTheSheetMovesTheMapJustEnough() throws {
+        let app = launch()
+        try bringOut(app)
+        let before = try MapScreen.read(app)
+        let half = before.size.height * 0.47
+        // One that shows above the results' sheet and would be under the pharmacy's: the lowest one
+        // in view, brought down to the results' edge with a pan that begins on it.
+        let edge = before.sheetTop - 45
+        try XCTSkipUnless(edge > half + 10, "The results' sheet stands as high as a pharmacy's")
+        let lowest = try XCTUnwrap(before.markersInView(top: 140).last, "No marker shows above the sheet")
+        let start = CGPoint(x: lowest.frame.midX, y: lowest.frame.midY)
+        if start.y < edge - 5 {
+            Touch.perform([Touch.line(from: start, to: CGPoint(x: start.x, y: edge), over: 0.6)])
+            settle()
+        }
+        let panned = try MapScreen.read(app)
+        let marker = try XCTUnwrap(panned.markersInView(top: 140).last { $0.frame.midY > half }, "No marker shows between the two sheets' edges")
+        tap(CGPoint(x: marker.frame.midX, y: marker.frame.midY))
+        let name = app.staticTexts["pharmacy-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        settle()
+        let opened = try MapScreen.read(app)
+        let moved = try XCTUnwrap(opened.markers[marker.label] ?? opened.markers.first { $0.key == opened.picked }?.value)
+        XCTAssertLessThan(moved.midY, opened.sheetTop - 20, "The picked marker stands above its sheet")
+        for (label, frame) in panned.markers where label != marker.label && label != opened.picked {
+            guard let now = opened.markers[label] else { continue }
+            XCTAssertEqual(now.midX, frame.midX, accuracy: 2, "Only up or down, at the same scale: \(label)")
+        }
+        app.buttons["close"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        settle()
+        assertSameMap(opened, try MapScreen.read(app), "Closed, the map stays where it was")
     }
 }

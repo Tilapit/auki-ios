@@ -42,7 +42,8 @@ fi
 
 if [ "$NAME" = hitches ]; then
   TEST_RUNNER_AUKI_GESTURES=1 run test-without-building -only-testing:AukiUITests/MapGestureRun/testHitchesOfPans \
-    -only-testing:AukiUITests/MapGestureRun/testHitchesOfPinches -only-testing:AukiUITests/MapGestureRun/testHitchesOfSheetDrags > "$OUT/hitches.log" 2>&1 || true
+    -only-testing:AukiUITests/MapGestureRun/testHitchesOfPinches -only-testing:AukiUITests/MapGestureRun/testHitchesOfSheetDrags \
+    -only-testing:AukiUITests/MapGestureRun/testHitchesOfOpeningAPharmacy > "$OUT/hitches.log" 2>&1 || true
   grep -E "measured \[|Test Case.*(passed|failed)" "$OUT/hitches.log" | sed -E 's/.*(Test Case .-\[AukiUITests.MapGestureRun |measured )/\1/; s/, relative standard deviation.*//'
   exit 0
 fi

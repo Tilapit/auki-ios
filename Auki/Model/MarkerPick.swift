@@ -31,4 +31,13 @@ enum MarkerPick {
         }
         return best?.id
     }
+
+    /// A tap this far from every marker's middle, or farther, is off the markers. Nearer than
+    /// that it may be a finger that missed one, and it does nothing.
+    static let clear: CGFloat = 30
+
+    /// True when a tap at `point` is on bare map.
+    static func isOff(_ point: CGPoint, among markers: [Marker]) -> Bool {
+        markers.allSatisfy { hypot(point.x - $0.centre.x, point.y - $0.centre.y) > max(clear, radius(selected: $0.selected)) }
+    }
 }

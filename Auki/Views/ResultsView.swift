@@ -6,8 +6,6 @@ import SwiftUI
 /// places, as on the web: the card's head alone, the card with "Muut lähellä" under it, the list.
 struct ResultsView: View {
     @Environment(SearchModel.self) private var model
-    @Environment(\.texts) private var texts
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     /// Where the results' sheet rests.
@@ -21,7 +19,6 @@ struct ResultsView: View {
     }
 
     @State private var now = AppClock.now()
-    @State private var camera: MapCameraPosition = .automatic
     @State private var rest: Rest = ResultsView.startRest
     /// Where the sheet's sections end, as it last measured them (`SheetFold`).
     @State private var ends: [SheetFold.Section: CGFloat] = [:]
@@ -34,8 +31,11 @@ struct ResultsView: View {
     @State private var opensInFull = false
     /// The pharmacy the sheet was last opened for: it outlives the selection by the moment the sheet takes to slide away.
     @State private var lastPickedID: String?
-    /// A pharmacy picked on the map: the list scrolls to its row. One picked in the list is already in view.
-    @State private var pickedOnMap: String?
+    /// The pick the results' card is about. It follows the pick once the pharmacy's sheet covers
+    /// the results, so that nothing changes and resizes beside a sheet that is sliding up.
+    @State private var cardID: String?
+    /// What the map is asked to look at.
+    @State private var look: MapLook?
     #if DEBUG
     /// The first pick of a launch with `-details closed` leaves its sheet down.
     @State private var debugPick = true
@@ -46,15 +46,25 @@ struct ResultsView: View {
         let picked = listing.all.first { $0.id == model.selectedID }
         // On its way down the sheet still shows the pharmacy it was opened for.
         let shown = picked ?? listing.all.first { $0.id == lastPickedID }
+        let detailsUp = detailsShown && picked != nil
         GeometryReader { geometry in
-            let heights = SheetFold.heights(ends: ends, screen: geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom, inset: geometry.safeAreaInsets.bottom)
-            PharmacyMap(listing: listing, now: now, camera: $camera) { row in
-                select(row)
-                pickedOnMap = row.id
-            }
+            let screen = geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
+            let heights = SheetFold.heights(
+                ends: ends, screen: screen, inset: geometry.safeAreaInsets.bottom,
+                share: detailsUp || listing.picked(cardID) != nil ? SheetFold.underDetails : SheetFold.share
+            )
+            PharmacyMap(
+                listing: listing, now: now, selectedID: model.selectedID, look: look,
                 // What a sheet covers is not map to look at: framing and the map's own buttons stay above it.
                 // A pharmacy's sheet opens at half the screen, whatever place the results are at under it.
-                .safeAreaPadding(.bottom, detailsShown && picked != nil ? geometry.size.height * 0.5 : (rest == .peek ? heights.peek : heights.card))
+                cover: MapCover(
+                    height: detailsUp ? screen * MapMove.detailsShare - geometry.safeAreaInsets.bottom : rest == .peek ? heights.peek : heights.card,
+                    details: detailsUp, measured: !ends.isEmpty
+                ),
+                onSelect: select,
+                onBare: closeFromMap
+            )
+                .equatable()
                 // Where the results are from, how many are open, and the ways to another place and to new results.
                 .safeAreaInset(edge: .top, spacing: 0) {
                     ResultsBar(listing: listing)
@@ -64,7 +74,7 @@ struct ResultsView: View {
                 }
                 .sheet(isPresented: $sheetShown) {
                     ResultsSheet(
-                        listing: listing, now: now, expanded: rest == .list, scrollTarget: $pickedOnMap,
+                        listing: listing, now: now, expanded: rest == .list, selectedID: model.selectedID, cardID: cardID,
                         onSelect: select,
                         onOpen: open,
                         onNearest: backToNearest,
@@ -72,6 +82,7 @@ struct ResultsView: View {
                         onGrabber: { rest = rest == .peek ? .card : rest == .card ? .list : .card },
                         onMeasure: { if $0 != ends { ends = $0 } }
                     )
+                        .equatable()
                         .presentationDetents([.height(heights.peek), .height(heights.card), .large], selection: detent(heights))
                         .presentationBackgroundInteraction(.enabled(upThrough: .height(heights.card)))
                         // The app draws the grabber itself, so that it is seen in both themes (`SheetGrabber`).
@@ -83,9 +94,12 @@ struct ResultsView: View {
                         // down closes it and the results are there again; and the system scrolls its content
                         // only once it is fully up. Up to half the screen the map behind it can still be used.
                         // Closed, the pharmacy stays picked: its marker, its route, and the results' card.
-                        .sheet(isPresented: Binding(get: { detailsShown && picked != nil }, set: { if !$0 { detailsShown = false } })) {
+                        .sheet(isPresented: Binding(get: { detailsUp }, set: { if !$0 { detailsShown = false } })) {
                             if let shown {
                                 PharmacySheet(row: shown, now: now, onShowOnMap: { showOnMap(shown) }, onClose: { detailsShown = false }, onGrabber: { detailDetent = detailDetent == .large ? .medium : .large })
+                                    .equatable()
+                                    // Up and covering the results: their card becomes the picked pharmacy's, unseen.
+                                    .background(CameUp { cardID = model.selectedID })
                                     .presentationDetents([.medium, .large], selection: $detailDetent)
                                     // A finger on the content moves the sheet first: the content scrolls only once the sheet is fully up.
                                     .presentationContentInteraction(.resizes)
@@ -101,13 +115,15 @@ struct ResultsView: View {
         .onChange(of: model.searchedAt) { frame(model.listing(at: now)) }
         .onChange(of: model.selectedID) { _, new in
             if let new {
-                lastPickedID = new
-                showDetails()
+                // Picked by a press, its sheet is on its way already.
+                if lastPickedID != new, let row = model.listing(at: now).all.first(where: { $0.id == new }) { pick(row) }
             } else {
                 detailsShown = false
+                cardID = nil
             }
-            show(new)
         }
+        // Closed, also before it was all the way up: the card is the picked pharmacy's.
+        .onChange(of: detailsShown) { if !detailsShown { cardID = model.selectedID } }
         // Back from the background: what was on screen may be hours old. Read the clock at once.
         .onChange(of: scenePhase) { if scenePhase == .active { now = AppClock.now() } }
         .task {
@@ -135,17 +151,20 @@ struct ResultsView: View {
     }
 
     /// A pharmacy picked from a row, the map or the card's "Reitti": its sheet opens at half the
-    /// screen, and the map shows it above the sheet. The results step down from the list, so
-    /// they don't stand taller than the sheet over them.
+    /// screen, and the map moves only if the pharmacy would be hidden. The results step down from
+    /// the list, so they don't stand taller than the sheet over them.
     private func select(_ row: Row) {
         if rest == .list { rest = .card }
-        if model.selectedID == row.id {
-            // Picked already, with its sheet swiped down: the sheet again.
-            showDetails()
-            show(row.id)
-        } else {
-            model.selectedID = row.id
-        }
+        pick(row)
+    }
+
+    private func pick(_ row: Row) {
+        // Its sheet is up with another pharmacy in it, covering the results: their card can follow at once.
+        if detailsShown { cardID = row.id }
+        lastPickedID = row.id
+        if model.selectedID != row.id { model.selectedID = row.id }
+        showDetails()
+        reveal(row)
     }
 
     /// A press on a card: its pharmacy's details fully up. The card has the route and the call
@@ -166,6 +185,7 @@ struct ResultsView: View {
         // `-details closed`: the pick of `-select` is shown as it is with its sheet swiped down.
         if DebugOptions.value("details") == "closed", debugPick {
             debugPick = false
+            cardID = model.selectedID
             return
         }
         #endif
@@ -174,11 +194,18 @@ struct ResultsView: View {
         detailsShown = true
     }
 
+    /// A press on bare map, off every marker, while a pharmacy's sheet is up: the sheet goes down,
+    /// as with a pull. The pharmacy stays picked, and the map stands still.
+    private func closeFromMap() {
+        if detailsShown { detailsShown = false }
+    }
+
     /// "Palaa lähimpään auki olevaan": nothing is picked any more, and the map shows the position
     /// and the nearest one again, with its route.
     private func backToNearest() {
         model.selectedID = nil
         detailsShown = false
+        cardID = nil
         rest = .card
         frame(model.listing(at: now))
     }
@@ -187,28 +214,18 @@ struct ResultsView: View {
     /// moves back to the pharmacy if it has been moved away.
     private func showOnMap(_ row: Row) {
         detailDetent = .medium
-        show(row.id)
+        reveal(row)
     }
 
-    /// The map moves to hold the picked pharmacy and the position.
-    private func show(_ id: String?) {
-        guard let id, let picked = model.listing(at: now).all.first(where: { $0.id == id }) else { return }
-        move(to: [model.position, picked.pharmacy.position].compactMap { $0 })
+    /// The map shows the pharmacy above its sheet: it moves only if it must.
+    private func reveal(_ row: Row) {
+        look = MapLook(after: look, at: .pharmacy(row.pharmacy.position))
     }
 
     /// The first view of new results: the position and the pharmacy that leads.
     private func frame(_ listing: Listing) {
         let target = listing.lead ?? listing.firstToOpen ?? listing.rows.first
-        move(to: [model.position, target?.pharmacy.position].compactMap { $0 })
-    }
-
-    private func move(to points: [LatLon]) {
-        guard let position = MapFraming.position(around: points) else { return }
-        if reduceMotion {
-            camera = position
-        } else {
-            withAnimation(.easeInOut(duration: 0.35)) { camera = position }
-        }
+        look = MapLook(after: look, at: .results([model.position, target?.pharmacy.position].compactMap { $0 }))
     }
 
     private static var startRest: Rest {
@@ -301,25 +318,74 @@ private struct ResultsBar: View {
     }
 }
 
+/// What the map is asked to look at. Each asking has a number of its own, so that asking for the same again counts.
+struct MapLook: Equatable {
+    enum Target: Equatable {
+        /// New results: the position, and the pharmacy that leads.
+        case results([LatLon])
+        /// A pharmacy whose sheet is up at half the screen: in view above it.
+        case pharmacy(LatLon)
+    }
+
+    let number: Int
+    let target: Target
+
+    init(after last: MapLook?, at target: Target) {
+        number = (last?.number ?? 0) + 1
+        self.target = target
+    }
+}
+
+/// What the sheets cover of the map, from the bottom of its safe area up.
+struct MapCover: Equatable {
+    var height: CGFloat
+    /// True when a pharmacy's sheet is what covers it.
+    var details: Bool
+    /// False until the results' sheet has been measured for the first time.
+    var measured: Bool
+}
+
+/// What the map knows of itself without being drawn again for it: changing none of this draws anything.
+private final class MapSight {
+    var camera: MapCamera?
+    /// The map's safe area on the screen: what the bar and the sheets leave of it.
+    var window: CGRect = .zero
+    /// When the results were last framed.
+    var framed = Date.distantPast
+}
+
 /// The map: Apple's, with the pharmacies as the app's own markers and the device's position as the system draws it.
+///
+/// It is drawn again only when what it shows changes (`Equatable`, below): where a sheet is
+/// and where the user has panned to are not that.
 private struct PharmacyMap: View {
     let listing: Listing
     let now: Int
-    @Binding var camera: MapCameraPosition
+    let selectedID: String?
+    let look: MapLook?
+    let cover: MapCover
     let onSelect: (Row) -> Void
+    /// A tap on bare map, off every marker.
+    let onBare: () -> Void
+
+    @State private var camera: MapCameraPosition = .automatic
+    /// The room the map keeps free under it. It follows `cover`, with the camera moved as much the other way (`hold`).
+    @State private var room: CGFloat?
+    @State private var sight = MapSight()
     /// When the nearest open pharmacy's halo first appeared on these results (`Halo`).
     @State private var haloSince: Date?
 
     @Environment(SearchModel.self) private var model
     @Environment(\.texts) private var texts
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let haloed = RouteLine.halo(in: listing)
         MapReader { proxy in
             Map(position: $camera) {
                 // The walking route, under every marker: its glow first, then the line.
-                if let position = model.position, let target = RouteLine.target(in: listing, selectedID: model.selectedID), let path = target.walk?.path {
+                if let position = model.position, let target = RouteLine.target(in: listing, selectedID: selectedID), let path = target.walk?.path {
                     let line = RouteLine.line(from: position, path: path, to: target.pharmacy.position).map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
                     ForEach(RouteStroke.layers(dark: colorScheme == .dark)) { layer in
                         MapPolyline(coordinates: line)
@@ -334,12 +400,12 @@ private struct PharmacyMap: View {
                 }
                 ForEach(markers) { row in
                     Annotation(row.pharmacy.name ?? texts.fallbackName, coordinate: CLLocationCoordinate2D(latitude: row.pharmacy.lat, longitude: row.pharmacy.lon), anchor: .center) {
-                        MapMarker(kind: row.glyph, selected: row.id == model.selectedID)
+                        MapMarker(kind: row.glyph, selected: row.id == selectedID)
                             // To VoiceOver and Switch Control it is a button of its own, which picks the pharmacy.
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("\(row.pharmacy.name ?? texts.fallbackName), \(texts.status(row.status, zone: row.pharmacy.zone, now: now)), \(texts.travel(row).spoken)")
-                            .accessibilityAddTraits(row.id == model.selectedID ? [.isButton, .isSelected] : .isButton)
-                            .accessibilityIdentifier(row.id == model.selectedID ? "marker-picked" : "marker")
+                            .accessibilityAddTraits(row.id == selectedID ? [.isButton, .isSelected] : .isButton)
+                            .accessibilityIdentifier(row.id == selectedID ? "marker-picked" : "marker")
                             .accessibilityAction { onSelect(row) }
                             // The nearest open pharmacy's halo, behind its own marker, as the web's: MapKit
                             // stacks annotations at one coordinate in no set order, so a halo of its own could lie over it.
@@ -350,7 +416,7 @@ private struct PharmacyMap: View {
                             // map as anywhere else, and a tap is read by the map, below (`MarkerPick`).
                             .allowsHitTesting(false)
                     }
-                    .annotationTitles(row.id == model.selectedID ? .automatic : .hidden)
+                    .annotationTitles(row.id == selectedID ? .automatic : .hidden)
                 }
             }
             // Apple's own points of interest would put a second, unexplained set of pharmacy signs on the map.
@@ -364,11 +430,19 @@ private struct PharmacyMap: View {
             .onTapGesture { point in
                 let shown = markers.compactMap { row in
                     proxy.convert(CLLocationCoordinate2D(latitude: row.pharmacy.lat, longitude: row.pharmacy.lon), to: .local).map {
-                        MarkerPick.Marker(id: row.id, centre: $0, selected: row.id == model.selectedID)
+                        MarkerPick.Marker(id: row.id, centre: $0, selected: row.id == selectedID)
                     }
                 }
-                if let id = MarkerPick.marker(at: point, among: shown), let row = markers.first(where: { $0.id == id }) { onSelect(row) }
+                if let id = MarkerPick.marker(at: point, among: shown), let row = markers.first(where: { $0.id == id }) {
+                    onSelect(row)
+                } else if MarkerPick.isOff(point, among: shown) {
+                    onBare()
+                }
             }
+            .onMapCameraChange(frequency: .continuous) { sight.camera = $0.camera }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { sight.window = $0 }
+            .safeAreaPadding(.bottom, room ?? cover.height)
+            .onChange(of: Aim(cover: cover, look: look)) { old, new in move(from: old, to: new, proxy) }
             .accessibilityLabel(texts.map)
             // The route it draws, said: VoiceOver can't see a line.
             .accessibilityValue(routeTarget.map { texts.routeOnMap($0.pharmacy.name ?? texts.fallbackName) } ?? "")
@@ -388,15 +462,120 @@ private struct PharmacyMap: View {
         }
     }
 
+    /// What the sheets cover and what the map is asked to look at, which change in one go when a pharmacy opens.
+    private struct Aim: Equatable {
+        var cover: MapCover
+        var look: MapLook?
+    }
+
+    /// The map keeps its controls and its legal label above the sheets, and moves only for what
+    /// it is asked to look at.
+    ///
+    /// MapKit moves the map whenever the room under it changes: it centres it anew in what is
+    /// left. So with a new room the camera is moved as much the other way, in the same update, and
+    /// the map stands still. A map the user has panned MapKit leaves alone, and so does this.
+    private func move(from old: Aim, to new: Aim, _ proxy: MapProxy) {
+        let before = room ?? old.cover.height, after = new.cover.height
+        let asked = new.look == old.look ? nil : new.look?.target
+
+        if case .results(let points) = asked {
+            // New results: framed in the room there is, which MapKit fits by itself.
+            room = after
+            sight.framed = .now
+            if let position = MapFraming.position(around: points) { turn(to: position) }
+            return
+        }
+
+        // What will show of the map, and the camera that shows it as it is now.
+        var window = sight.window
+        window.size.height -= after - before
+        let toDetails = old.cover.details != new.cover.details
+        let justFramed = !old.cover.measured || Date.now.timeIntervalSince(sight.framed) < 1.5
+        if after != before {
+            let following = camera.followsUserLocation && !toDetails
+            // Results just framed, and their sheet only now measured: the framing follows the sheet.
+            let refits = justFramed && !toDetails && asked == nil
+            if !camera.positionedByUser, !following, !refits, let held = cameraCentred(at: CGPoint(x: window.midX, y: window.midY), proxy) { camera = .camera(held) }
+            room = after
+        }
+
+        guard case .pharmacy(let position) = asked else { return }
+        let target: MapCameraPosition?
+        switch answer(for: position, in: window, proxy) {
+        case .stays:
+            target = nil
+        case .pans(let shift):
+            target = cameraCentred(at: CGPoint(x: window.midX - shift.width, y: window.midY - shift.height), proxy).map { .camera($0) }
+        case .frames:
+            target = MapFraming.position(around: [model.position, position].compactMap { $0 })
+        }
+        // After the room's own update, so that the one movement the map makes is this one.
+        if let target { Task { turn(to: target) } }
+    }
+
+    private func answer(for pharmacy: LatLon, in window: CGRect, _ proxy: MapProxy) -> MapMove.Answer {
+        func point(_ place: LatLon) -> CGPoint? { proxy.convert(CLLocationCoordinate2D(latitude: place.lat, longitude: place.lon), to: .global) }
+        guard let spot = point(pharmacy) else { return .frames }
+        return MapMove.answer(pharmacy: spot, position: model.position.flatMap(point), window: window)
+    }
+
+    /// The camera as it is, moved so that what is at this point of the screen comes to the middle of the map's room.
+    private func cameraCentred(at point: CGPoint, _ proxy: MapProxy) -> MapCamera? {
+        guard let now = sight.camera, let centre = proxy.convert(point, from: .global) else { return nil }
+        return MapCamera(centerCoordinate: centre, distance: now.distance, heading: now.heading, pitch: now.pitch)
+    }
+
+    private func turn(to position: MapCameraPosition) {
+        if reduceMotion {
+            camera = position
+        } else {
+            // As long as a sheet takes to come up, so that the two are one movement.
+            withAnimation(.smooth(duration: 0.45)) { camera = position }
+        }
+    }
+
     /// The pharmacy the walking route on the map goes to, when one is drawn.
     private var routeTarget: Row? {
         guard model.position != nil else { return nil }
-        return RouteLine.target(in: listing, selectedID: model.selectedID)
+        return RouteLine.target(in: listing, selectedID: selectedID)
     }
 
     /// Every pharmacy on screen. The open ones last, so they lie on top.
     private var markers: [Row] {
         listing.all.sorted { !$0.status.isOpen && $1.status.isOpen }
+    }
+}
+
+/// Drawn again only for what it shows: its actions lead to the same place whichever of them it holds.
+extension PharmacyMap: Equatable {
+    nonisolated static func == (a: PharmacyMap, b: PharmacyMap) -> Bool {
+        a.listing == b.listing && a.now == b.now && a.selectedID == b.selectedID && a.look == b.look && a.cover == b.cover
+    }
+}
+
+/// Says when the sheet it is in has come all the way up: a sheet's own `onAppear` comes when it starts to.
+private struct CameUp: UIViewControllerRepresentable {
+    let action: () -> Void
+
+    final class Controller: UIViewController {
+        var action: (() -> Void)?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            action?()
+        }
+    }
+
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        controller.view.isUserInteractionEnabled = false
+        controller.view.isAccessibilityElement = false
+        controller.action = action
+        return controller
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.action = action
     }
 }
 

@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 /// "Resepti kotimaasta?" and the counter card under a finger, in the Simulator. Run on demand
@@ -12,6 +13,7 @@ import XCTest
 final class CounterCardTouchTests: XCTestCase {
     func testTheBannerTakesTheDevicesRegionAndOneControlChangesIt() {
         continueAfterFailure = false
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 60.1689, longitude: 24.9316))
         let app = XCUIApplication()
         app.launchArguments = ["-autostart", "-detent", "large", "-home", "", "-AppleLanguages", "(fi)", "-AppleLocale", "en_US"]
         app.launch()
@@ -26,7 +28,9 @@ final class CounterCardTouchTests: XCTestCase {
         let austria = app.buttons["Itävalta"]
         XCTAssertTrue(austria.waitForExistence(timeout: 5))
         austria.tap()
-        XCTAssertEqual(control.value as? String, "Itävalta")
+        // The control changes a moment after the press.
+        expectation(for: NSPredicate(format: "value == %@", "Itävalta"), evaluatedWith: control)
+        waitForExpectations(timeout: 5)
         XCTAssertTrue(app.staticTexts["Itävallassa kirjoitettu paperinen resepti kelpaa Suomessa, kun siinä on vaaditut tiedot."].waitForExistence(timeout: 5))
 
         let open = app.buttons["show-at-counter"]

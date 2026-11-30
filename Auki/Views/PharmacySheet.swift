@@ -413,6 +413,11 @@ struct PharmacySheet: View {
     }
 }
 
+/// Drawn again only for what it shows: its actions lead to the same place whichever of them it holds.
+extension PharmacySheet: Equatable {
+    nonisolated static func == (a: PharmacySheet, b: PharmacySheet) -> Bool { a.row == b.row && a.now == b.now }
+}
+
 /// One fact of a pharmacy: what it is, and its lines.
 private struct Fact: Identifiable {
     var label: String

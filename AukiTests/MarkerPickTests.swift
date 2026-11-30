@@ -43,4 +43,15 @@ struct MarkerPickTests {
         #expect(MarkerPick.marker(at: CGPoint(x: 325, y: 300), among: picked) == nil)
         #expect(MarkerPick.radius(selected: false) == 15)
     }
+
+    @Test func aTapOffEveryMarkerIsOnBareMap() {
+        let markers = [MarkerPick.Marker(id: "a", centre: CGPoint(x: 100, y: 100)), MarkerPick.Marker(id: "b", centre: CGPoint(x: 300, y: 100), selected: true)]
+        #expect(MarkerPick.isOff(CGPoint(x: 200, y: 100), among: markers))
+        #expect(MarkerPick.isOff(CGPoint(x: 100, y: 131), among: markers))
+        // Beside a disc, where a finger may have missed it: neither a pick nor off.
+        #expect(!MarkerPick.isOff(CGPoint(x: 120, y: 100), among: markers))
+        #expect(MarkerPick.marker(at: CGPoint(x: 120, y: 100), among: markers) == nil)
+        #expect(!MarkerPick.isOff(CGPoint(x: 100, y: 100), among: markers))
+        #expect(MarkerPick.isOff(CGPoint(x: 5, y: 5), among: []))
+    }
 }

@@ -26,6 +26,8 @@ enum SheetFold {
     static let footOverIndicator: CGFloat = 12
     /// The card's place takes at most this share of the screen: the rest is the map's.
     static let share: CGFloat = 0.6
+    /// The same under a pharmacy's sheet, which at half the screen covers a little more than half of it.
+    static let underDetails: CGFloat = 0.5
 
     /// The sheet's two lower places: `peek`, the head of the card alone, for the map; and `card`,
     /// where it starts. `card` ends under "Muut lähellä" when everything above that fits in 60 %
@@ -34,7 +36,11 @@ enum SheetFold {
     ///
     /// The heights are the system's: a sheet's height is counted from above the screen's lower
     /// safe area (`inset`), and its content goes on down through that.
-    static func heights(ends: [Section: CGFloat], screen: CGFloat, inset: CGFloat = 0) -> (peek: CGFloat, card: CGFloat) {
+    ///
+    /// `share` is how much of the screen the card's place may take: `share` by itself, and
+    /// `underDetails` while a pharmacy's sheet is up, or its card is, so that the results never
+    /// stand taller than the sheet over them.
+    static func heights(ends: [Section: CGFloat], screen: CGFloat, inset: CGFloat = 0, share: CGFloat = SheetFold.share) -> (peek: CGFloat, card: CGFloat) {
         let limit = (screen * share).rounded() - inset
         let under = inset > 0 ? footOverIndicator - inset : foot
         func height(_ section: Section) -> CGFloat? { ends[section].map { (grabber + $0 + under).rounded() } }
