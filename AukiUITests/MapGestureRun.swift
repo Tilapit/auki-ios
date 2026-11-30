@@ -29,7 +29,7 @@ final class MapGestureRun: XCTestCase {
             locate.tap()
             allowLocationIfAsked()
         }
-        XCTAssertTrue(app.staticTexts["results-title"].waitForExistence(timeout: 40), "No results came: the app needs the location and the network.")
+        XCTAssertTrue(app.buttons["lead-card"].waitForExistence(timeout: 40) || app.buttons["others-row"].exists, "No results came: the app needs the location and the network.")
         // The map's first frame, the halo and the walking route have come and settled.
         pause(4)
     }
@@ -222,7 +222,7 @@ final class MapGestureRun: XCTestCase {
         let middle = CGPoint(x: screen.size.width / 2, y: (top + bottom) / 2)
         let free = candidates.filter { point in !screen.markers.values.contains { $0.insetBy(dx: -30, dy: -30).contains(point) } }
         let start = free.min { hypot($0.x - middle.x, $0.y - middle.y) < hypot($1.x - middle.x, $1.y - middle.y) } ?? middle
-        return (start, CGPoint(x: screen.size.width / 2, y: screen.sheetTop + 12), screen.size.height)
+        return (start, CGPoint(x: screen.size.width / 2, y: screen.sheetTop + 11), screen.size.height)
     }
 
     private func mark(_ name: String) { print("GESTURE \(name) \(Date().timeIntervalSince1970)") }

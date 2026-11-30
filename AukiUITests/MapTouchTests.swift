@@ -15,7 +15,7 @@ final class MapTouchTests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 60.1689, longitude: 24.9316))
         app = XCUIApplication()
-        app.launchArguments = ["-autostart", "-detent", "medium", "-AppleLanguages", "(fi)", "-home", "FI"]
+        app.launchArguments = ["-autostart", "-detent", "card", "-AppleLanguages", "(fi)", "-home", "FI"]
         app.launch()
         XCTAssertTrue(app.staticTexts["results-title"].waitForExistence(timeout: 30), "No results came. The app needs the location permission and the network.")
         // The map has framed the results, and the halo has come in.

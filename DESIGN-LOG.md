@@ -91,3 +91,18 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
   - The attribution over the map takes no touch either, and VoiceOver no longer reads it as "Kartta".
 - After, on the same iPhone: every pinch with a finger on a marker zoomed the map and none opened a sheet; pans that begin on a marker moved it in all four directions; the hitch metric counted none, as before.
 - Status: decided by Janne's brief. Open: whether a tap just beside a 30-point disc should count.
+
+## 2026-11-30: The first view, as the web's: the card leads, the others are one row (provisional in parts)
+- Where: `Auki/Views/ResultsSheet.swift` (`LeadCard`, `OthersRow`, `SheetGrabber`), `Auki/Views/ResultsView.swift` (`ResultsBar`, the sheet's places), `Auki/Model/SheetFold.swift`
+- Change: by Janne's brief of 30 Nov 2026, the web's first view (its pull request #49) in the system's own parts.
+  - **The card leads.** The sheet began with a heading of two lines, "14 apteekkia auki juuri nyt", and two round buttons; the card came under them, and the list right after it. Now the card is the first thing in the sheet.
+  - **One press opens it in full.** A press anywhere on the card that is not one of its own buttons opens the pharmacy's details fully up, the card darkens a little under the finger, and a chevron after the walking time says it opens. "Reitti" still opens the pharmacy at half the screen, with the map and the route above it, and "Soita" calls: the card has those two already, so what a press adds is everything else. The web's reasoning, and its call.
+  - **The others are one row**, "Muut lähellä" with "19 apteekkia" and a chevron beside it, under a hairline. A press opens the list, where the same row is the list's heading and says how the list is ordered.
+  - **The sheet rests under a whole section** (`SheetFold`): as much of the card, the counter card's row and the prescription banner as fits in 60 % of the screen with "Muut lähellä" under it; otherwise under the last whole one that fits, and the row is a pull up away. The web's rule. At home in Kamppi on an iPhone 15 the sheet's edge moved from 404 to 546 points of 852: the map shows 142 points more.
+  - **Three places**, as before: the card's head with its status (the lowest, 110 points where it was 168), the card, the list. Half the screen is no longer one of them.
+  - **The grabber is drawn by the app**: 40 by 5 points in the web's colour, about 3:1 against the sheet in both themes; the system's own is about 1.3:1 by day. A press moves the sheet one place up, or down from the list, and VoiceOver reads what it does ("Näytä lisää", "Näytä vähemmän"). A pharmacy's sheet has the same one.
+- iOS's own, provisional:
+  - **A bar over the map** holds what the sheet's heading held, as the web's does: the place ("Helsinki", a searched place's name, or "Lähelläsi"), "14 auki klo 18.01", the way to another place (the bar's left side, with a magnifier) and "Päivitä". The map's own location button and the attribution moved down by its height. Without it the card could not lead, and the sheet could not start lower.
+  - **A pull up from the card opens the list**, as a sheet does. On the web it opens the pharmacy's details; here that is the press.
+  - **The list is under the row all the time**, so a pull up shows it at once; at the card's place the sheet ends 12 points under the row.
+- Status: provisional, waiting for Janne: a main view rearranged, with a new bar on the map.

@@ -126,6 +126,14 @@ struct Listing: Equatable, Sendable {
         return rows
     }
 
+    /// The town the results are in, as the web's `placeLabel`: the one the nearest three that name
+    /// a town agree on. Nil when they name none or differ, and the bar then says "Lähelläsi".
+    var town: String? {
+        let towns = rows.prefix(3).compactMap(\.pharmacy.city)
+        guard let first = towns.first, towns.allSatisfy({ $0 == first }) else { return nil }
+        return first
+    }
+
     /// The rows under the card: everything but the pharmacy the card already shows.
     var others: [Row] {
         guard let lead, !leadIsFar else { return rows }

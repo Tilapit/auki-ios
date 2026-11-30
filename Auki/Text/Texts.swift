@@ -56,6 +56,23 @@ struct Texts: Sendable {
     }
 
     var resultsTitle: String { pick("Apteekit lähelläsi", "Pharmacies near you") }
+    /// The bar over the map: where the results are from when no place was searched and they don't agree on a town.
+    var nearYou: String { pick("Lähelläsi", "Near you") }
+    /// The bar's second line: how many are open, and at what time that was true.
+    func openAt(_ count: Int, _ instant: Int) -> String {
+        count == 0
+            ? pick("Ei yhtään auki \(format.time(of: instant))", "None open at \(format.time(of: instant))")
+            : pick("\(count) auki \(format.time(of: instant))", "\(count) open at \(format.time(of: instant))")
+    }
+    /// How many the list under the card holds, beside its heading in the way to it.
+    func pharmacyCount(_ count: Int) -> String {
+        count == 1 ? pick("1 apteekki", "1 pharmacy") : pick("\(count) apteekkia", "\(count) pharmacies")
+    }
+    /// The sheet's grabber says what a press does.
+    var showMore: String { pick("Näytä lisää", "Show more") }
+    var showLess: String { pick("Näytä vähemmän", "Show less") }
+    /// A press on a card: its pharmacy's details in full.
+    func details(_ name: String) -> String { pick("Näytä tiedot: \(name)", "Show details: \(name)") }
     func updated(_ instant: Int) -> String {
         pick("Päivitetty \(format.time(of: instant))", "Updated at \(format.time(of: instant))")
     }

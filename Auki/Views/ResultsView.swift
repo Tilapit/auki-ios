@@ -1,26 +1,39 @@
 import MapKit
 import SwiftUI
 
-/// The results: the map, and over its lower part a sheet with the nearest open pharmacy
-/// and the list. The sheet has three places, as on the web: a row, the card, the list.
+/// The results: the map, a bar over it that says where and when, and over the map's lower part
+/// a sheet with the nearest open pharmacy's card and, after it, the others. The sheet has three
+/// places, as on the web: the card's head alone, the card with "Muut lähellä" under it, the list.
 struct ResultsView: View {
     @Environment(SearchModel.self) private var model
     @Environment(\.texts) private var texts
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Where the results' sheet rests.
+    enum Rest: Equatable {
+        /// The head of the card: the most map.
+        case peek
+        /// The card, with the way to the others under it. Where the results start.
+        case card
+        /// Fully up: the list.
+        case list
+    }
+
     @State private var now = AppClock.now()
     @State private var camera: MapCameraPosition = .automatic
-    @State private var detent: PresentationDetent = ResultsView.startDetent
+    @State private var rest: Rest = ResultsView.startRest
+    /// Where the sheet's sections end, as it last measured them (`SheetFold`).
+    @State private var ends: [SheetFold.Section: CGFloat] = [:]
     @State private var sheetShown = true
     /// Where the pharmacy's own sheet rests: half the screen, or all of it.
     @State private var detailDetent: PresentationDetent = ResultsView.startDetailDetent
+    /// Set by a press on a card: the pharmacy's sheet then opens fully up.
+    @State private var opensInFull = false
     /// The pharmacy the sheet was last opened for: it outlives the selection by the moment the sheet takes to slide away.
     @State private var lastPickedID: String?
     /// A pharmacy picked on the map: the list scrolls to its row. One picked in the list is already in view.
     @State private var pickedOnMap: String?
-
-    static let peek = PresentationDetent.height(168)
 
     var body: some View {
         let listing = model.listing(at: now)
@@ -28,43 +41,60 @@ struct ResultsView: View {
         // On its way down the sheet still shows the pharmacy it was opened for.
         let shown = picked ?? listing.all.first { $0.id == lastPickedID }
         GeometryReader { geometry in
+            let heights = SheetFold.heights(ends: ends, screen: geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom, inset: geometry.safeAreaInsets.bottom)
             PharmacyMap(listing: listing, now: now, camera: $camera) { row in
                 select(row)
                 pickedOnMap = row.id
             }
                 // What a sheet covers is not map to look at: framing and the map's own buttons stay above it.
                 // A pharmacy's sheet opens at half the screen, whatever place the results are at under it.
-                .safeAreaPadding(.bottom, picked == nil && detent == Self.peek ? 168 : geometry.size.height * 0.5)
-        }
-        .ignoresSafeArea(.keyboard)
-        .sheet(isPresented: $sheetShown) {
-            ResultsSheet(listing: listing, now: now, scrollTarget: $pickedOnMap, onSelect: select)
-                .presentationDetents([Self.peek, .medium, .large], selection: $detent)
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Palette.sheet)
-                .interactiveDismissDisabled()
-                // The picked pharmacy's sheet lies over the results, as a place card does in Apple's
-                // Maps. Half the screen first, so the map and the picked marker show above it; a pull
-                // down closes it and the results are there again; and the system scrolls its content
-                // only once it is fully up. Up to half the screen the map behind it can still be used.
-                .sheet(isPresented: Binding(get: { picked != nil }, set: { if !$0 { model.selectedID = nil } })) {
-                    if let shown {
-                        PharmacySheet(row: shown, now: now, onShowOnMap: { showOnMap(shown) }, onClose: { model.selectedID = nil })
-                            .presentationDetents([.medium, .large], selection: $detailDetent)
-                            // A finger on the content moves the sheet first: the content scrolls only once the sheet is fully up.
-                            .presentationContentInteraction(.resizes)
-                            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                            .presentationDragIndicator(.visible)
-                            .presentationBackground(Palette.sheet)
-                    }
+                .safeAreaPadding(.bottom, picked == nil ? (rest == .peek ? heights.peek : heights.card) : geometry.size.height * 0.5)
+                // Where the results are from, how many are open, and the ways to another place and to new results.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    ResultsBar(listing: listing)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 4)
+                        .padding(.bottom, 6)
+                }
+                .sheet(isPresented: $sheetShown) {
+                    ResultsSheet(
+                        listing: listing, now: now, expanded: rest == .list, scrollTarget: $pickedOnMap,
+                        onSelect: select,
+                        onOpen: open,
+                        onExpand: { rest = .list },
+                        onGrabber: { rest = rest == .peek ? .card : rest == .card ? .list : .card },
+                        onMeasure: { if $0 != ends { ends = $0 } }
+                    )
+                        .presentationDetents([.height(heights.peek), .height(heights.card), .large], selection: detent(heights))
+                        .presentationBackgroundInteraction(.enabled(upThrough: .height(heights.card)))
+                        // The app draws the grabber itself, so that it is seen in both themes (`SheetGrabber`).
+                        .presentationDragIndicator(.hidden)
+                        .presentationBackground(Palette.sheet)
+                        .interactiveDismissDisabled()
+                        // The picked pharmacy's sheet lies over the results, as a place card does in Apple's
+                        // Maps. Half the screen first, so the map and the picked marker show above it; a pull
+                        // down closes it and the results are there again; and the system scrolls its content
+                        // only once it is fully up. Up to half the screen the map behind it can still be used.
+                        .sheet(isPresented: Binding(get: { picked != nil }, set: { if !$0 { model.selectedID = nil } })) {
+                            if let shown {
+                                PharmacySheet(row: shown, now: now, onShowOnMap: { showOnMap(shown) }, onClose: { model.selectedID = nil }, onGrabber: { detailDetent = detailDetent == .large ? .medium : .large })
+                                    .presentationDetents([.medium, .large], selection: $detailDetent)
+                                    // A finger on the content moves the sheet first: the content scrolls only once the sheet is fully up.
+                                    .presentationContentInteraction(.resizes)
+                                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                                    .presentationDragIndicator(.hidden)
+                                    .presentationBackground(Palette.sheet)
+                            }
+                        }
                 }
         }
+        .ignoresSafeArea(.keyboard)
         .onAppear { frame(listing) }
         .onChange(of: model.searchedAt) { frame(model.listing(at: now)) }
         .onChange(of: model.selectedID) { old, new in
-            // A sheet that opens starts at half the screen. One that is already up stays where it is.
-            if old == nil { detailDetent = Self.startDetailDetent }
+            // A sheet that opens starts at half the screen, or fully up from a press on a card. One that is already up stays where it is.
+            if old == nil { detailDetent = opensInFull ? .large : Self.startDetailDetent }
+            opensInFull = false
             if let new { lastPickedID = new }
             show(new)
         }
@@ -79,11 +109,38 @@ struct ResultsView: View {
         }
     }
 
-    /// A pharmacy picked from the card, the list or the map: its sheet opens, and the map shows it above the sheet.
-    /// The results step down to half the screen, so they don't stand taller than the sheet over them.
+    /// The sheet's place as the system's detent, and back: the heights are measured, and change
+    /// with the card (a timeline that appears, a larger text size), while the place stays.
+    private func detent(_ heights: (peek: CGFloat, card: CGFloat)) -> Binding<PresentationDetent> {
+        Binding(
+            get: {
+                switch rest {
+                case .peek: .height(heights.peek)
+                case .card: .height(heights.card)
+                case .list: .large
+                }
+            },
+            set: { rest = $0 == .large ? .list : $0 == .height(heights.peek) ? .peek : .card }
+        )
+    }
+
+    /// A pharmacy picked from a row, the map or the card's "Reitti": its sheet opens at half the
+    /// screen, and the map shows it above the sheet. The results step down from the list, so
+    /// they don't stand taller than the sheet over them.
     private func select(_ row: Row) {
-        if detent == .large { detent = .medium }
+        if rest == .list { rest = .card }
         if model.selectedID == row.id { show(row.id) } else { model.selectedID = row.id }
+    }
+
+    /// A press on a card: its pharmacy's details fully up. The card has the route and the call
+    /// already: what it lacks is everything else.
+    private func open(_ row: Row) {
+        if model.selectedID == row.id {
+            detailDetent = .large
+        } else {
+            opensInFull = true
+            select(row)
+        }
     }
 
     /// "Näytä kartalla" in a pharmacy's sheet: the sheet comes down to half the screen, and the map
@@ -114,15 +171,15 @@ struct ResultsView: View {
         }
     }
 
-    private static var startDetent: PresentationDetent {
+    private static var startRest: Rest {
         #if DEBUG
         switch DebugOptions.value("detent") {
-        case "peek": return peek
-        case "large": return .large
+        case "peek": return .peek
+        case "large", "list": return .list
         default: break
         }
         #endif
-        return .medium
+        return .card
     }
 
     private static var startDetailDetent: PresentationDetent {
@@ -130,6 +187,77 @@ struct ResultsView: View {
         if DebugOptions.value("detail") == "large" { return .large }
         #endif
         return .medium
+    }
+}
+
+/// The bar over the map, as the web's: the place the results are from, with the way to another
+/// place; how many are open and at what time that was true; and "Päivitä".
+private struct ResultsBar: View {
+    let listing: Listing
+
+    @Environment(SearchModel.self) private var model
+    @Environment(\.texts) private var texts
+
+    /// A searched place's name; else the town the nearest pharmacies agree on; else "Lähelläsi".
+    private var place: String { model.place?.name ?? listing.town ?? texts.nearYou }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 1) {
+                Button {
+                    model.openPlaceSearch()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(place)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1)
+                        Image(systemName: "magnifyingglass")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Palette.action)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(texts.searchElsewhere)
+                .accessibilityValue(place)
+                .accessibilityIdentifier("search-elsewhere")
+                .disabled(model.isRefreshing)
+                if let searchedAt = model.searchedAt {
+                    Text(listing.isStale ? texts.updated(searchedAt) : texts.openAt(listing.openCount, searchedAt))
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.meta)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("results-title")
+                }
+            }
+            .padding(.leading, 16)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            // The whole of the bar's left side is the way to another place, not the name's letters alone.
+            .contentShape(Rectangle())
+            .onTapGesture { if !model.isRefreshing { model.openPlaceSearch() } }
+
+            Button {
+                Task { await model.refresh() }
+            } label: {
+                Group {
+                    if model.isRefreshing {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "arrow.clockwise").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    }
+                }
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(model.place == nil ? texts.refresh : texts.refreshPlace)
+            .accessibilityIdentifier("refresh")
+            .disabled(model.isRefreshing)
+        }
+        .background(Palette.sheet, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Palette.hair, lineWidth: 1))
+        .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+        .tint(Palette.action)
     }
 }
 
