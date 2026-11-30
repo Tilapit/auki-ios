@@ -106,3 +106,15 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
   - **A pull up from the card opens the list**, as a sheet does. On the web it opens the pharmacy's details; here that is the press.
   - **The list is under the row all the time**, so a pull up shows it at once; at the card's place the sheet ends 12 points under the row.
 - Status: provisional, waiting for Janne: a main view rearranged, with a new bar on the map.
+
+## 2026-11-30: A picked pharmacy stays picked (provisional in parts)
+- Where: `Auki/Views/ResultsView.swift` (`detailsShown`, `backToNearest`), `Auki/Views/ResultsSheet.swift` (the picked card, `BackToNearest`), `Listing.picked`
+- Change: by Janne's brief of 30 Nov 2026. Until now a pharmacy was picked only for as long as its sheet was up: swiped down, the marker lost its ring and the route went back to the nearest open one.
+  - **The pick and its sheet are two things now.** Swiping the sheet down, or its close button, closes the sheet. The pharmacy stays picked: its marker keeps its ring and its name, the route stays, and the map stays where it was.
+  - **The results' card is the picked pharmacy's**, under "Valitsemasi apteekki", with its status or its ehditkö, its route button and its call. A press on it opens its details again, fully up.
+  - **One press goes back**: an outlined button under the card, "Palaa lähimpään auki olevaan" with "Töölön apteekki · 2 min" under it (or "Palaa ensimmäisenä avautuvaan" when nothing is open). It lets the pick go, and the map shows the position and the nearest one again, with its route.
+  - **The route was already at once**, and from the answer the app keeps: picking a pharmacy has never asked Apple for anything (`RouteLine`, and its tests). What is new is that the map says whose route it draws, as its value for VoiceOver ("Kävelyreitti: Yliopiston apteekki"), which a touch test now reads as soon as the pharmacy's sheet is up.
+  - Picking the pharmacy the card already leads with changes nothing but its marker's ring, which it keeps.
+- The chevron of a card moved from after the walking time to the end of the card's label line: beside the time it took the room a long name needs, and "Yliopiston apteekki" broke into two lines.
+- Not done: a route for a pick when the list is by straight line. The web draws none there either, and the app keeps no walking answers then.
+- Status: provisional, waiting for Janne: the wording "Valitsemasi apteekki" and "Palaa lähimpään auki olevaan", the button's place under the card, and the chevron's new place.

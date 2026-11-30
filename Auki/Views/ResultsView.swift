@@ -26,6 +26,8 @@ struct ResultsView: View {
     /// Where the sheet's sections end, as it last measured them (`SheetFold`).
     @State private var ends: [SheetFold.Section: CGFloat] = [:]
     @State private var sheetShown = true
+    /// True while the picked pharmacy's own sheet is up. Swiped down, the pharmacy stays picked.
+    @State private var detailsShown = false
     /// Where the pharmacy's own sheet rests: half the screen, or all of it.
     @State private var detailDetent: PresentationDetent = ResultsView.startDetailDetent
     /// Set by a press on a card: the pharmacy's sheet then opens fully up.
@@ -34,6 +36,10 @@ struct ResultsView: View {
     @State private var lastPickedID: String?
     /// A pharmacy picked on the map: the list scrolls to its row. One picked in the list is already in view.
     @State private var pickedOnMap: String?
+    #if DEBUG
+    /// The first pick of a launch with `-details closed` leaves its sheet down.
+    @State private var debugPick = true
+    #endif
 
     var body: some View {
         let listing = model.listing(at: now)
@@ -48,7 +54,7 @@ struct ResultsView: View {
             }
                 // What a sheet covers is not map to look at: framing and the map's own buttons stay above it.
                 // A pharmacy's sheet opens at half the screen, whatever place the results are at under it.
-                .safeAreaPadding(.bottom, picked == nil ? (rest == .peek ? heights.peek : heights.card) : geometry.size.height * 0.5)
+                .safeAreaPadding(.bottom, detailsShown && picked != nil ? geometry.size.height * 0.5 : (rest == .peek ? heights.peek : heights.card))
                 // Where the results are from, how many are open, and the ways to another place and to new results.
                 .safeAreaInset(edge: .top, spacing: 0) {
                     ResultsBar(listing: listing)
@@ -61,6 +67,7 @@ struct ResultsView: View {
                         listing: listing, now: now, expanded: rest == .list, scrollTarget: $pickedOnMap,
                         onSelect: select,
                         onOpen: open,
+                        onNearest: backToNearest,
                         onExpand: { rest = .list },
                         onGrabber: { rest = rest == .peek ? .card : rest == .card ? .list : .card },
                         onMeasure: { if $0 != ends { ends = $0 } }
@@ -75,9 +82,10 @@ struct ResultsView: View {
                         // Maps. Half the screen first, so the map and the picked marker show above it; a pull
                         // down closes it and the results are there again; and the system scrolls its content
                         // only once it is fully up. Up to half the screen the map behind it can still be used.
-                        .sheet(isPresented: Binding(get: { picked != nil }, set: { if !$0 { model.selectedID = nil } })) {
+                        // Closed, the pharmacy stays picked: its marker, its route, and the results' card.
+                        .sheet(isPresented: Binding(get: { detailsShown && picked != nil }, set: { if !$0 { detailsShown = false } })) {
                             if let shown {
-                                PharmacySheet(row: shown, now: now, onShowOnMap: { showOnMap(shown) }, onClose: { model.selectedID = nil }, onGrabber: { detailDetent = detailDetent == .large ? .medium : .large })
+                                PharmacySheet(row: shown, now: now, onShowOnMap: { showOnMap(shown) }, onClose: { detailsShown = false }, onGrabber: { detailDetent = detailDetent == .large ? .medium : .large })
                                     .presentationDetents([.medium, .large], selection: $detailDetent)
                                     // A finger on the content moves the sheet first: the content scrolls only once the sheet is fully up.
                                     .presentationContentInteraction(.resizes)
@@ -91,11 +99,13 @@ struct ResultsView: View {
         .ignoresSafeArea(.keyboard)
         .onAppear { frame(listing) }
         .onChange(of: model.searchedAt) { frame(model.listing(at: now)) }
-        .onChange(of: model.selectedID) { old, new in
-            // A sheet that opens starts at half the screen, or fully up from a press on a card. One that is already up stays where it is.
-            if old == nil { detailDetent = opensInFull ? .large : Self.startDetailDetent }
-            opensInFull = false
-            if let new { lastPickedID = new }
+        .onChange(of: model.selectedID) { _, new in
+            if let new {
+                lastPickedID = new
+                showDetails()
+            } else {
+                detailsShown = false
+            }
             show(new)
         }
         // Back from the background: what was on screen may be hours old. Read the clock at once.
@@ -129,18 +139,48 @@ struct ResultsView: View {
     /// they don't stand taller than the sheet over them.
     private func select(_ row: Row) {
         if rest == .list { rest = .card }
-        if model.selectedID == row.id { show(row.id) } else { model.selectedID = row.id }
+        if model.selectedID == row.id {
+            // Picked already, with its sheet swiped down: the sheet again.
+            showDetails()
+            show(row.id)
+        } else {
+            model.selectedID = row.id
+        }
     }
 
     /// A press on a card: its pharmacy's details fully up. The card has the route and the call
     /// already: what it lacks is everything else.
     private func open(_ row: Row) {
-        if model.selectedID == row.id {
+        if detailsShown, model.selectedID == row.id {
             detailDetent = .large
         } else {
             opensInFull = true
             select(row)
         }
+    }
+
+    /// The picked pharmacy's sheet comes up: at half the screen, or fully up from a press on a
+    /// card. One that is already up stays where it is.
+    private func showDetails() {
+        #if DEBUG
+        // `-details closed`: the pick of `-select` is shown as it is with its sheet swiped down.
+        if DebugOptions.value("details") == "closed", debugPick {
+            debugPick = false
+            return
+        }
+        #endif
+        if !detailsShown { detailDetent = opensInFull ? .large : Self.startDetailDetent }
+        opensInFull = false
+        detailsShown = true
+    }
+
+    /// "Palaa lähimpään auki olevaan": nothing is picked any more, and the map shows the position
+    /// and the nearest one again, with its route.
+    private func backToNearest() {
+        model.selectedID = nil
+        detailsShown = false
+        rest = .card
+        frame(model.listing(at: now))
     }
 
     /// "Näytä kartalla" in a pharmacy's sheet: the sheet comes down to half the screen, and the map
@@ -330,6 +370,8 @@ private struct PharmacyMap: View {
                 if let id = MarkerPick.marker(at: point, among: shown), let row = markers.first(where: { $0.id == id }) { onSelect(row) }
             }
             .accessibilityLabel(texts.map)
+            // The route it draws, said: VoiceOver can't see a line.
+            .accessibilityValue(routeTarget.map { texts.routeOnMap($0.pharmacy.name ?? texts.fallbackName) } ?? "")
         }
         .overlay(alignment: .topLeading) {
             // The pharmacies are OpenStreetMap's, whatever the map under them is.
@@ -344,6 +386,12 @@ private struct PharmacyMap: View {
                 // Drawn over the map, and no part of it: a finger on it is on the map.
                 .allowsHitTesting(false)
         }
+    }
+
+    /// The pharmacy the walking route on the map goes to, when one is drawn.
+    private var routeTarget: Row? {
+        guard model.position != nil else { return nil }
+        return RouteLine.target(in: listing, selectedID: model.selectedID)
     }
 
     /// Every pharmacy on screen. The open ones last, so they lie on top.

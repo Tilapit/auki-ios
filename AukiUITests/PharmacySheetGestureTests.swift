@@ -112,7 +112,7 @@ final class PharmacySheetGestureTests: XCTestCase {
         XCTAssertTrue(app.buttons["marker-picked"].isHittable)
     }
 
-    func testAPullDownClosesItAndTheResultsAreThereAgain() {
+    func testAPullDownClosesItAndTheResultsAreThereAgainAtTheCard() {
         let app = launch()
         let name = openFirstRow(app)
         drag(name, by: 520)
@@ -120,7 +120,8 @@ final class PharmacySheetGestureTests: XCTestCase {
         // Back at the results, at the card, with no pharmacy picked.
         XCTAssertTrue(app.buttons["lead-card"].isHittable)
         XCTAssertTrue(app.buttons["others-row"].isHittable)
-        XCTAssertFalse(app.buttons["marker-picked"].exists)
+        // The pharmacy stays picked: its marker keeps its ring (`PickedPharmacyTouchTests`).
+        XCTAssertTrue(app.buttons["marker-picked"].exists)
     }
 
     func testAFingerOnTheContentMovesTheSheetBeforeAnythingScrolls() {
