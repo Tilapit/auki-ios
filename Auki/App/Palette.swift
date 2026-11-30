@@ -10,6 +10,8 @@ enum Palette {
     static let selected = dynamic(0xE3EEF6, 0x14315C)
     static let hair = dynamic(0xD5DFEA, 0x1D3A63)
     static let outline = dynamic(0xC5D1DF, 0x2E4C78)
+    /// A sheet's grabber: the web's `color-mix(in srgb, var(--meta) 72%, var(--sheet))`, about 3:1 against the sheet.
+    static let grabber = dynamic(0x8590A1, 0x6A7D97)
 
     static let action = dynamic(0x2F5CA6, 0x8BBAEC)
     static let onAction = dynamic(0xFFFFFF, 0x071427)
