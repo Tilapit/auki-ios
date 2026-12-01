@@ -40,7 +40,8 @@ struct ListingTests {
         #expect(listing.lead == nil)
         #expect(listing.openCount == 0)
         #expect(listing.firstToOpen?.id == "n2")
-        #expect(listing.others.map(\.id) == ["n1", "n2", "n3"])
+        // The card shows it: the list doesn't repeat it, as on the web.
+        #expect(listing.others.map(\.id) == ["n1", "n3"])
     }
 
     @Test func theFartherOpenOneLeadsOnlyWhileItIsOpen() {
@@ -52,7 +53,7 @@ struct ListingTests {
         #expect(atNight.leadIsFar)
         #expect(atNight.openCount == 0)
         #expect(atNight.firstToOpen?.id == "n1")
-        #expect(atNight.others.map(\.id) == ["n1"])
+        #expect(atNight.others.isEmpty, "The far one and the first to open are both in the card")
         #expect(atNight.all.map(\.id) == ["n1", "n9"])
 
         // The clock moves on with the results on screen: once the far one has closed, it no longer leads.
@@ -127,5 +128,61 @@ struct ListingTests {
         #expect(Texts(.fi).picked == "Valitsemasi apteekki")
         #expect(Texts(.fi).routeOnMap("Kampin apteekki") == "Kävelyreitti: Kampin apteekki")
         #expect(Texts(.en).routeOnMap("Kampin apteekki") == "Walking route: Kampin apteekki")
+    }
+
+    @Test func theNextOpenOneIsNamedUnderTheCardAndInEveryPharmacysDetails() {
+        let found = [
+            Found(pharmacy: pharmacy("n1", name: "Lähin", open: [(at(0, 8), at(0, 22))]), meters: 100),
+            Found(pharmacy: pharmacy("n2", name: "Kiinni", open: [(at(1, 8), at(1, 18))]), meters: 200),
+            Found(pharmacy: pharmacy("n3", name: "Toinen", open: [(at(0, 8), at(0, 21))]), meters: 300),
+        ]
+        let listing = Listing(found: found, now: at(0, 12))
+        #expect(listing.nextOpen?.id == "n3")
+        #expect(listing.nextOpen(after: listing.rows[0])?.id == "n3")
+        #expect(listing.nextOpen(after: listing.rows[1])?.id == "n1")
+        #expect(listing.nextOpen(after: listing.rows[2])?.id == "n1")
+        // The row's second line, as the web's: the name, how far, and the status in the middle of a sentence.
+        let fi = Texts(.fi)
+        #expect(fi.nextDetails(listing.rows[2], now: at(0, 12)) == "Toinen, 300\u{00A0}m, auki klo\u{00A0}21 asti")
+        #expect(Texts(.en).nextDetails(listing.rows[2], now: at(0, 12)) == "Toinen, 300\u{00A0}m, open until 21:00")
+        // One alone has no next.
+        #expect(Listing(found: [found[0]], now: at(0, 12)).nextOpen == nil)
+    }
+
+    @Test func anAddressSaysItsTownOnlyWhenThatIsNotThePlaceTheResultsAreNamedBy() {
+        func found(_ towns: [String?]) -> [Found] {
+            towns.enumerated().map { index, town in
+                var pharmacy = pharmacy("p\(index)", street: "Katu \(index)", open: [(at(0, 8), at(0, 22))])
+                pharmacy.city = town
+                return Found(pharmacy: pharmacy, meters: Double(100 * (index + 1)))
+            }
+        }
+        let listing = Listing(found: found(["Helsinki", "Helsinki", "Helsinki", "Espoo", nil]), now: at(0, 12))
+        #expect(listing.address(of: listing.rows[0], place: nil) == "Katu 0")
+        #expect(listing.address(of: listing.rows[3], place: nil) == "Katu 3, Espoo")
+        #expect(listing.address(of: listing.rows[4], place: nil) == "Katu 4")
+        // A searched place names the results: a town of another name is said.
+        #expect(listing.address(of: listing.rows[0], place: "Kamppi") == "Katu 0, Helsinki")
+        #expect(listing.address(of: listing.rows[0], place: "Helsinki") == "Katu 0")
+    }
+
+    @Test func theDutyLookupsPlaceIsDecidedByTheDoorsNearby() {
+        let openNow = [(at(0, 8), at(0, 22))], closed = [(at(1, 8), at(1, 18))]
+        func listing(_ hours: [[(Int, Int)]?], far: Bool = false) -> Listing {
+            let found = hours.enumerated().map { Found(pharmacy: pharmacy("n\($0.offset)", open: $0.element), meters: Double(100 * ($0.offset + 1))) }
+            return Listing(found: found, farOpen: far ? Found(pharmacy: pharmacy("far", open: openNow), meters: 9000) : nil, now: at(0, 12))
+        }
+        // In the daytime a closed door or two on the way mean nothing.
+        #expect(listing([openNow, closed]).dutyPlace == nil)
+        #expect(listing([closed, closed, openNow]).dutyPlace == nil)
+        // From three closed nearer ones on, a row under our own answer.
+        #expect(listing([closed, closed, closed, openNow]).dutyPlace == .row)
+        #expect(listing([closed, closed, closed, openNow]).closerClosed == 3)
+        // Nothing nearby is open: the lookup leads, also over a farther open one.
+        #expect(listing([closed, closed]).dutyPlace == .lead)
+        #expect(listing([closed, closed], far: true).dutyPlace == .lead)
+        // Nearer ones whose hours aren't known: the one that leads is only the nearest known to be open.
+        #expect(listing([nil, closed, openNow]).closerUnknown == 1)
+        #expect(listing([openNow, nil]).closerUnknown == 0)
     }
 }

@@ -2,14 +2,16 @@ import MapKit
 import SwiftUI
 
 /// The results: the map, a bar over it that says where and when, and over the map's lower part
-/// a sheet with the nearest open pharmacy's card and, after it, the others. The sheet has four
-/// places: the card's head alone, the card with "Muut lähellä" under it, and the list, as on the
-/// web; and between the last two, half the screen, as in Apple's Maps.
+/// one sheet, as on the web. It holds the nearest open pharmacy's card and, after it, the others;
+/// and when a pharmacy is opened, its details in their place. The sheet has four places for the
+/// results: the card's head alone, the card with "Muut lähellä" under it, and the list, as on the
+/// web; and between the last two, half the screen, as in Apple's Maps. A pharmacy's details have
+/// two: with the map above them, and fully up.
 struct ResultsView: View {
     @Environment(SearchModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
 
-    /// Where the results' sheet rests.
+    /// Where the sheet rests with the results in it.
     enum Rest: Equatable {
         /// The head of the card: the most map.
         case peek
@@ -22,53 +24,62 @@ struct ResultsView: View {
         case list
     }
 
+    /// Where the sheet rests with a pharmacy's details in it.
+    enum DetailsRest: Equatable {
+        /// Pulled down as far as the results go: the details are on their way out.
+        case down
+        /// Under the main actions, or the hours and the contacts where they fit, with the map above.
+        case fold
+        /// Fully up.
+        case full
+    }
+
     @State private var now = AppClock.now()
-    /// Where the sheets stand, as the system says: changing it draws nothing (`SheetStand`).
-    @State private var stand = SheetStand(rest: ResultsView.startRest, details: ResultsView.startDetailDetent)
-    /// The place the views are drawn for. It follows the sheet once that is at rest.
+    /// Where the sheet stands, as the system says: changing it draws nothing (`SheetStand`).
+    @State private var stand = SheetStand(rest: ResultsView.startRest, details: ResultsView.startDetails)
+    /// The place the results are drawn for. It follows the sheet once that is at rest.
     @State private var rest: Rest = ResultsView.startRest
-    /// Counted up when the app itself asks a sheet to another place: the system is told by the view being drawn.
+    /// The same of a pharmacy's details.
+    @State private var detailsRest: DetailsRest = ResultsView.startDetails
+    /// Counted up when the app itself asks the sheet to another place: the system is told by the view being drawn.
     @State private var asked = 0
-    /// Where the sheet's sections end, as it last measured them (`SheetFold`).
+    /// Where the results' sections end, as the sheet last measured them (`SheetFold`).
     @State private var ends: [SheetFold.Section: CGFloat] = [:]
+    /// The same of a pharmacy's details, and whose they are.
+    @State private var detailsEnds: (id: String, ends: [SheetFold.Section: CGFloat])?
     @State private var sheetShown = true
-    /// True while the picked pharmacy's own sheet is up. Swiped down, the pharmacy stays picked.
+    /// True while the picked pharmacy's details are in the sheet. Closed, the pharmacy stays picked.
     @State private var detailsShown = false
-    /// Set by a press on a card: the pharmacy's sheet then opens fully up.
+    /// Set by a press on the card: the pharmacy's details then open fully up.
     @State private var opensInFull = false
-    /// The pharmacy the sheet was last opened for: it outlives the selection by the moment the sheet takes to slide away.
+    /// The pharmacy the details were last opened for: what a pick from outside is told by.
     @State private var lastPickedID: String?
-    /// The pick the results' card is about. It follows the pick once the pharmacy's sheet covers
-    /// the results, so that nothing changes and resizes beside a sheet that is sliding up.
-    @State private var cardID: String?
+    /// A pharmacy the map is to show once its details have been measured, and so how much of the map they leave.
+    @State private var toReveal: Row?
     /// What the map is asked to look at.
     @State private var look: MapLook?
     #if DEBUG
-    /// The first pick of a launch with `-details closed` leaves its sheet down.
+    /// The first pick of a launch with `-details closed` leaves its details closed.
     @State private var debugPick = true
     #endif
 
     var body: some View {
         let _ = asked
         let listing = model.listing(at: now)
-        let picked = listing.all.first { $0.id == model.selectedID }
-        // On its way down the sheet still shows the pharmacy it was opened for.
-        let shown = picked ?? listing.all.first { $0.id == lastPickedID }
-        let detailsUp = detailsShown && picked != nil
+        let opened = detailsShown ? listing.all.first { $0.id == model.selectedID } : nil
         GeometryReader { geometry in
             let screen = geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
-            let heights = SheetFold.heights(
-                ends: ends, screen: screen, inset: geometry.safeAreaInsets.bottom,
-                share: detailsUp || listing.picked(cardID) != nil ? SheetFold.underDetails : SheetFold.share
-            )
-            let half = SheetFold.stopsAtHalf(card: heights.card, screen: screen, inset: geometry.safeAreaInsets.bottom)
+            let inset = geometry.safeAreaInsets.bottom
+            let heights = SheetFold.heights(ends: ends, screen: screen, inset: inset)
+            let half = SheetFold.stopsAtHalf(card: heights.card, screen: screen, inset: inset)
+            // Nil until the details are measured, in the same moment they are drawn: the sheet stands where it did until then.
+            let fold = opened.flatMap { row in detailsEnds.flatMap { $0.id == row.id ? SheetFold.details(ends: $0.ends, screen: screen, inset: inset) : nil } }
             PharmacyMap(
                 listing: listing, now: now, selectedID: model.selectedID, look: look,
-                // What a sheet covers is not map to look at: framing and the map's own buttons stay above it.
-                // A pharmacy's sheet opens at half the screen, whatever place the results are at under it.
+                // What the sheet covers is not map to look at: framing and the map's own buttons stay above it.
                 cover: MapCover(
-                    height: detailsUp || (rest == .half && half) ? SheetFold.half(screen: screen, inset: geometry.safeAreaInsets.bottom) : rest == .peek ? heights.peek : heights.card,
-                    details: detailsUp, measured: !ends.isEmpty
+                    height: fold ?? (rest == .half && half ? SheetFold.half(screen: screen, inset: inset) : rest == .peek ? heights.peek : heights.card),
+                    details: fold != nil, measured: !ends.isEmpty
                 ),
                 onSelect: select,
                 onBare: closeFromMap
@@ -81,6 +92,12 @@ struct ResultsView: View {
                     stand.move(to: .card)
                     if rest == .half { rest = .card }
                 }
+                // The details are measured: the map knows how much of it they cover.
+                .onChange(of: fold) {
+                    guard fold != nil, let row = toReveal, row.id == model.selectedID else { return }
+                    toReveal = nil
+                    reveal(row)
+                }
                 // Where the results are from, how many are open, and the ways to another place and to new results.
                 .safeAreaInset(edge: .top, spacing: 0) {
                     ResultsBar(listing: listing)
@@ -90,42 +107,30 @@ struct ResultsView: View {
                 }
                 .sheet(isPresented: $sheetShown) {
                     ResultsSheet(
-                        listing: listing, now: now, expanded: rest == .list, selectedID: model.selectedID, cardID: cardID,
+                        listing: listing, now: now, rest: rest, selectedID: model.selectedID,
+                        opened: opened, openedInFull: detailsRest == .full,
+                        lifted: heights.lifted, cardHeight: heights.card + inset,
                         onSelect: select,
                         onOpen: open,
+                        onClose: close,
                         onNearest: backToNearest,
                         onExpand: { go(to: .list) },
-                        onGrabber: { go(to: stand.rest.next(half: half)) },
-                        onScroller: { stand.toTop = $0 },
-                        onMeasure: { if $0 != ends { ends = $0 } }
+                        onGrabber: { grabber(half: half) },
+                        onScroller: { details, scroll in
+                            if details { stand.detailsToTop = scroll } else { stand.toTop = scroll }
+                        },
+                        onMeasure: measured
                     )
                         .equatable()
-                        .presentationDetents(places(heights, half: half), selection: detent(heights, half: half))
-                        // Also at half the screen, the map above the sheet can be used.
-                        .presentationBackgroundInteraction(.enabled(upThrough: half ? .medium : .height(heights.card)))
+                        .presentationDetents(places(heights, fold: fold, half: half), selection: detent(heights, fold: fold, half: half))
+                        // Wherever the map shows above the sheet, it can be used.
+                        .presentationBackgroundInteraction(.enabled(upThrough: fold.map { .height($0) } ?? (half ? .medium : .height(heights.card))))
                         // The app draws the grabber itself, so that it is seen in both themes (`SheetGrabber`).
                         .presentationDragIndicator(.hidden)
                         .presentationBackground(Palette.sheet)
+                        // A finger on the content moves the sheet first: the content scrolls only once the sheet is fully up.
+                        .presentationContentInteraction(.resizes)
                         .interactiveDismissDisabled()
-                        // The picked pharmacy's sheet lies over the results, as a place card does in Apple's
-                        // Maps. Half the screen first, so the map and the picked marker show above it; a pull
-                        // down closes it and the results are there again; and the system scrolls its content
-                        // only once it is fully up. Up to half the screen the map behind it can still be used.
-                        // Closed, the pharmacy stays picked: its marker, its route, and the results' card.
-                        .sheet(isPresented: Binding(get: { detailsUp }, set: { if !$0 { detailsShown = false } })) {
-                            if let shown {
-                                PharmacySheet(row: shown, now: now, onShowOnMap: { showOnMap(shown) }, onClose: { detailsShown = false }, onGrabber: { go(details: stand.details == .large ? .medium : .large) })
-                                    .equatable()
-                                    // Up and covering the results: their card becomes the picked pharmacy's, unseen.
-                                    .background(CameUp { cardID = model.selectedID })
-                                    .presentationDetents([.medium, .large], selection: Binding(get: { stand.details }, set: { stand.details = $0 }))
-                                    // A finger on the content moves the sheet first: the content scrolls only once the sheet is fully up.
-                                    .presentationContentInteraction(.resizes)
-                                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                                    .presentationDragIndicator(.hidden)
-                                    .presentationBackground(Palette.sheet)
-                            }
-                        }
                 }
         }
         .ignoresSafeArea(.keyboard)
@@ -133,15 +138,12 @@ struct ResultsView: View {
         .onChange(of: model.searchedAt) { frame(model.listing(at: now)) }
         .onChange(of: model.selectedID) { _, new in
             if let new {
-                // Picked by a press, its sheet is on its way already.
+                // Picked by a press, its details are on their way already.
                 if lastPickedID != new, let row = model.listing(at: now).all.first(where: { $0.id == new }) { pick(row) }
             } else {
                 detailsShown = false
-                cardID = nil
             }
         }
-        // Closed, also before it was all the way up: the card is the picked pharmacy's.
-        .onChange(of: detailsShown) { if !detailsShown { cardID = model.selectedID } }
         // Back from the background: what was on screen may be hours old. Read the clock at once.
         .onChange(of: scenePhase) { if scenePhase == .active { now = AppClock.now() } }
         .task {
@@ -153,15 +155,30 @@ struct ResultsView: View {
         }
     }
 
+    private func measured(_ details: String?, _ new: [SheetFold.Section: CGFloat]) {
+        if let details {
+            if detailsEnds?.id != details || detailsEnds?.ends != new { detailsEnds = (details, new) }
+        } else if new != ends {
+            ends = new
+        }
+    }
+
     /// The sheet's place as the system's detent, and back: the heights are measured, and change
     /// with the card (a timeline that appears, a larger text size), while the place stays.
     ///
     /// The system sets this the moment a finger lets the sheet go, as its spring begins. Nothing
     /// is drawn then: the views are drawn for the new place when the sheet has come to rest in it.
-    private func detent(_ heights: (peek: CGFloat, card: CGFloat), half: Bool) -> Binding<PresentationDetent> {
+    private func detent(_ heights: SheetFold.Places, fold: CGFloat?, half: Bool) -> Binding<PresentationDetent> {
         Binding(
             get: {
-                switch stand.rest {
+                if let fold {
+                    switch stand.details {
+                    case .down: return .height(heights.peek)
+                    case .fold: return .height(fold)
+                    case .full: return .large
+                    }
+                }
+                return switch stand.rest {
                 case .peek: .height(heights.peek)
                 case .card: .height(heights.card)
                 // Half the screen is no place any more, as when the card grew: the sheet stands at its card.
@@ -170,18 +187,33 @@ struct ResultsView: View {
                 }
             },
             set: { place in
+                if fold != nil {
+                    stand.move(details: place == .large ? .full : place == .height(heights.peek) ? .down : .fold)
+                    stand.whenAtRest {
+                        if stand.details == .down {
+                            // Let go at the lowest place: the details have gone, and the pharmacy's card is what the sheet holds.
+                            stand.move(to: .peek)
+                            rest = .peek
+                            detailsShown = false
+                        } else {
+                            detailsRest = stand.details
+                        }
+                    }
+                    return
+                }
                 stand.move(to: place == .large ? .list : place == .medium ? .half : place == .height(heights.peek) ? .peek : .card)
                 stand.whenAtRest { rest = stand.rest }
             }
         )
     }
 
-    private func places(_ heights: (peek: CGFloat, card: CGFloat), half: Bool) -> Set<PresentationDetent> {
+    private func places(_ heights: SheetFold.Places, fold: CGFloat?, half: Bool) -> Set<PresentationDetent> {
+        if let fold { return [.height(heights.peek), .height(fold), .large] }
         let always: Set<PresentationDetent> = [.height(heights.peek), .height(heights.card), .large]
         return half ? always.union([.medium]) : always
     }
 
-    /// The app's own way of moving the results' sheet: a press, or a pharmacy opened from the list.
+    /// The app's own way of moving the sheet with the results in it: a press.
     private func go(to place: Rest) {
         guard place != stand.rest else { return }
         stand.move(to: place)
@@ -189,60 +221,78 @@ struct ResultsView: View {
         asked += 1
     }
 
-    private func go(details place: PresentationDetent) {
+    private func go(details place: DetailsRest) {
         guard place != stand.details else { return }
-        stand.details = place
+        stand.move(details: place)
+        stand.whenAtRest { detailsRest = stand.details }
         asked += 1
     }
 
-    /// A pharmacy picked from a row, the map or the card's "Reitti": its sheet opens at half the
-    /// screen, and the map moves only if the pharmacy would be hidden. The results step down from
-    /// the list, so they don't stand taller than the sheet over them.
-    private func select(_ row: Row) {
-        if stand.rest == .list { go(to: .card) }
+    private func grabber(half: Bool) {
+        if detailsShown {
+            go(details: stand.details == .full ? .fold : .full)
+        } else {
+            go(to: stand.rest.next(half: half))
+        }
+    }
+
+    /// A pharmacy picked from a row or the map: its details open with the map above them, and the
+    /// map moves only if the pharmacy would be hidden.
+    private func select(_ row: Row) { pick(row) }
+
+    private func pick(_ row: Row) {
+        let another = !detailsShown || model.selectedID != row.id
+        lastPickedID = row.id
+        if model.selectedID != row.id { model.selectedID = row.id }
+        showDetails(row)
+        if another, detailsShown {
+            toReveal = row
+        } else {
+            reveal(row)
+        }
+    }
+
+    /// A press on the card: its pharmacy's details fully up, in the card's own place. The card has
+    /// the route and the call already: what it lacks is everything else.
+    private func open(_ row: Row) {
+        opensInFull = true
         pick(row)
     }
 
-    private func pick(_ row: Row) {
-        // Its sheet is up with another pharmacy in it, covering the results: their card can follow at once.
-        if detailsShown { cardID = row.id }
-        lastPickedID = row.id
-        if model.selectedID != row.id { model.selectedID = row.id }
-        showDetails()
-        reveal(row)
-    }
-
-    /// A press on a card: its pharmacy's details fully up. The card has the route and the call
-    /// already: what it lacks is everything else.
-    private func open(_ row: Row) {
-        if detailsShown, model.selectedID == row.id {
-            go(details: .large)
-        } else {
-            opensInFull = true
-            select(row)
-        }
-    }
-
-    /// The picked pharmacy's sheet comes up: at half the screen, or fully up from a press on a
-    /// card. One that is already up stays where it is.
-    private func showDetails() {
+    /// The picked pharmacy's details take the results' place: with the map above them, or fully up
+    /// from a press on the card. Open already, they stay where they are.
+    private func showDetails(_ row: Row) {
         #if DEBUG
-        // `-details closed`: the pick of `-select` is shown as it is with its sheet swiped down.
+        // `-details closed`: the pick of `-select` is shown as it is with its details closed.
         if DebugOptions.value("details") == "closed", debugPick {
             debugPick = false
-            cardID = model.selectedID
             return
         }
         #endif
-        if !detailsShown { stand.details = opensInFull ? .large : Self.startDetailDetent }
+        if !detailsShown || opensInFull || stand.details == .down {
+            let place: DetailsRest = opensInFull ? .full : Self.startDetails
+            stand.move(details: place)
+            stand.cancelWaiting()
+            detailsRest = place
+        }
         opensInFull = false
+        if !detailsShown { detailsEnds = nil }
         detailsShown = true
     }
 
-    /// A press on bare map, off every marker, while a pharmacy's sheet is up: the sheet goes down,
-    /// as with a pull. The pharmacy stays picked, and the map stands still.
+    /// Closed from the details themselves, the sheet shows what it showed before them.
+    private func close() {
+        detailsShown = false
+        stand.cancelWaiting()
+        rest = stand.rest
+    }
+
+    /// A press on bare map, off every marker, while a pharmacy's details are open: they close, as
+    /// with a pull down, and the results are at their card. The pharmacy stays picked, and the map stands still.
     private func closeFromMap() {
-        if detailsShown { detailsShown = false }
+        guard detailsShown else { return }
+        if stand.rest == .list || stand.rest == .half { stand.move(to: .card) }
+        close()
     }
 
     /// "Palaa lähimpään auki olevaan": nothing is picked any more, and the map shows the position
@@ -250,19 +300,11 @@ struct ResultsView: View {
     private func backToNearest() {
         model.selectedID = nil
         detailsShown = false
-        cardID = nil
         go(to: .card)
         frame(model.listing(at: now))
     }
 
-    /// "Näytä kartalla" in a pharmacy's sheet: the sheet comes down to half the screen, and the map
-    /// moves back to the pharmacy if it has been moved away.
-    private func showOnMap(_ row: Row) {
-        go(details: .medium)
-        reveal(row)
-    }
-
-    /// The map shows the pharmacy above its sheet: it moves only if it must.
+    /// The map shows the pharmacy above the sheet: it moves only if it must.
     private func reveal(_ row: Row) {
         look = MapLook(after: look, at: .pharmacy(row.pharmacy.position))
     }
@@ -285,11 +327,11 @@ struct ResultsView: View {
         return .card
     }
 
-    private static var startDetailDetent: PresentationDetent {
+    private static var startDetails: DetailsRest {
         #if DEBUG
-        if DebugOptions.value("detail") == "large" { return .large }
+        if DebugOptions.value("detail") == "large" { return .full }
         #endif
-        return .medium
+        return .fold
     }
 }
 
@@ -305,15 +347,18 @@ extension ResultsView.Rest {
     }
 }
 
-/// Where the two sheets stand. It is kept where changing it draws nothing: the system says a
-/// sheet's new place at the moment the finger lets it go, and what is drawn for that then is
-/// drawn in the first frames of the sheet's spring, and holds them up.
+/// Where the sheet stands, with the results in it and with a pharmacy's details. It is kept where
+/// changing it draws nothing: the system says a sheet's new place at the moment the finger lets it
+/// go, and what is drawn for that then is drawn in the first frames of the sheet's spring, and
+/// holds them up.
 @MainActor
 final class SheetStand {
     private(set) var rest: ResultsView.Rest
-    var details: PresentationDetent
+    private(set) var details: ResultsView.DetailsRest
     /// Scrolls the results to their card, so that the sheet doesn't rest with the middle of the list in it.
     var toTop: (() -> Void)?
+    /// The same for a pharmacy's details.
+    var detailsToTop: (() -> Void)?
     private var waiting: Task<Void, Never>?
     /// The wait for the spring. A test gives its own, and says when it ends.
     private let spring: @Sendable () async -> Void
@@ -321,7 +366,7 @@ final class SheetStand {
     /// As long as the system's spring takes: 0.4 s to within half a point, measured.
     nonisolated static let settle = 0.5
 
-    init(rest: ResultsView.Rest, details: PresentationDetent, spring: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(SheetStand.settle)) }) {
+    init(rest: ResultsView.Rest, details: ResultsView.DetailsRest, spring: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(SheetStand.settle)) }) {
         self.rest = rest
         self.details = details
         self.spring = spring
@@ -332,6 +377,11 @@ final class SheetStand {
         rest = place
     }
 
+    func move(details place: ResultsView.DetailsRest) {
+        if details == .full, place != .full { detailsToTop?() }
+        details = place
+    }
+
     /// What is drawn for the new place, once the sheet stands in it. A sheet that is moved again meanwhile is waited for anew.
     func whenAtRest(_ draw: @escaping @MainActor () -> Void) {
         waiting?.cancel()
@@ -339,6 +389,12 @@ final class SheetStand {
             await spring()
             if !Task.isCancelled { draw() }
         }
+    }
+
+    /// What was to be drawn is not any more: the app has moved the sheet itself, and drawn it.
+    func cancelWaiting() {
+        waiting?.cancel()
+        waiting = nil
     }
 }
 
@@ -418,7 +474,7 @@ struct MapLook: Equatable {
     enum Target: Equatable {
         /// New results: the position, and the pharmacy that leads.
         case results([LatLon])
-        /// A pharmacy whose sheet is up at half the screen: in view above it.
+        /// A pharmacy whose details are in the sheet: in view above it.
         case pharmacy(LatLon)
     }
 
@@ -431,10 +487,10 @@ struct MapLook: Equatable {
     }
 }
 
-/// What the sheets cover of the map, from the bottom of its safe area up.
+/// What the sheet covers of the map, from the bottom of its safe area up.
 struct MapCover: Equatable {
     var height: CGFloat
-    /// True when a pharmacy's sheet is what covers it.
+    /// True when a pharmacy's details are what covers it.
     var details: Bool
     /// False until the results' sheet has been measured for the first time.
     var measured: Bool
@@ -645,32 +701,6 @@ private struct PharmacyMap: View {
 extension PharmacyMap: Equatable {
     nonisolated static func == (a: PharmacyMap, b: PharmacyMap) -> Bool {
         a.listing == b.listing && a.now == b.now && a.selectedID == b.selectedID && a.look == b.look && a.cover == b.cover
-    }
-}
-
-/// Says when the sheet it is in has come all the way up: a sheet's own `onAppear` comes when it starts to.
-private struct CameUp: UIViewControllerRepresentable {
-    let action: () -> Void
-
-    final class Controller: UIViewController {
-        var action: (() -> Void)?
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            action?()
-        }
-    }
-
-    func makeUIViewController(context: Context) -> Controller {
-        let controller = Controller()
-        controller.view.isUserInteractionEnabled = false
-        controller.view.isAccessibilityElement = false
-        controller.action = action
-        return controller
-    }
-
-    func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.action = action
     }
 }
 

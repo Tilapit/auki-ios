@@ -75,15 +75,18 @@ final class FirstViewTouchTests: XCTestCase {
         XCTAssertLessThan(name.frame.minY, screen.height * 0.25)
     }
 
-    func testTheCardsOwnRouteButtonStillOpensThePharmacyAtHalfTheScreen() throws {
-        let route = app.buttons["lead-route"]
-        try XCTSkipUnless(route.exists, "No pharmacy nearby is open right now: the card has no route button")
-        route.tap()
-        let name = app.staticTexts["pharmacy-name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
+    func testTheCardsRowsWaitUnderTheWayToTheListAndAPullUpShowsThem() throws {
+        let next = app.buttons["next-open"]
+        XCTAssertTrue(next.exists, "\"Ei varastossa? Seuraava auki\" is a row of the card")
+        XCTAssertFalse(next.isHittable, "In the first view the way to the list lies over it")
+        XCTAssertTrue(app.buttons["lead-route"].isHittable)
+        XCTAssertLessThan(app.buttons["lead-route"].frame.maxY, app.buttons["others-row"].frame.minY, "The card's buttons, then the way to the list")
+        let grabber = app.buttons["sheet-grabber"].firstMatch
+        grabber.tap()
         settle()
-        XCTAssertGreaterThan(name.frame.minY, screen.height * 0.45, "At half the screen, with the route above it: the name is at \(name.frame.minY)")
-        XCTAssertTrue(app.buttons["marker-picked"].isHittable)
+        XCTAssertTrue(next.isHittable, "One place up the row is in view")
+        XCTAssertTrue(app.buttons["others-row"].isHittable)
+        XCTAssertLessThan(next.frame.maxY, app.buttons["others-row"].frame.midY, "And the way to the list after it")
     }
 
     func testTheOthersRowOpensTheListAndTheGrabberBringsTheCardBack() throws {
@@ -118,7 +121,8 @@ final class FirstViewTouchTests: XCTestCase {
         low.press(forDuration: 0.1, thenDragTo: low.withOffset(CGVector(dx: 0, dy: -600)))
         settle()
         XCTAssertLessThan(grabber.frame.minY, screen.height * 0.2, "A long pull up opens the list")
-        XCTAssertLessThan(app.buttons.matching(identifier: "pharmacy-row").firstMatch.frame.maxY, screen.height * 0.6)
+        XCTAssertTrue(app.buttons["lead-card"].isHittable, "From the card")
+        XCTAssertTrue(app.buttons.matching(identifier: "pharmacy-row").firstMatch.isHittable, "To the list")
     }
 
     func testTheSheetFollowsTheFingerToTheListAndComesBackFromItAtTheCard() throws {
@@ -173,8 +177,8 @@ final class FirstViewTouchTests: XCTestCase {
         for part in [0.8, 1.3] {
             pull(from: card + 11, to: card + 11 - (card - half) * part)
             try assertAtHalf("Pulled \(part) of the way")
-            // The others under the card: the first ones are in view, and the row still says how many and opens the list.
-            XCTAssertTrue(app.buttons.matching(identifier: "pharmacy-row").firstMatch.isHittable, "The first of the others are in view")
+            // The card's row and the others' under it, which still says how many and opens the list.
+            XCTAssertTrue(app.buttons["next-open"].isHittable, "The card's row is in view")
             XCTAssertTrue(app.buttons["others-row"].label.contains("apteekki"), app.buttons["others-row"].label)
             // And down again.
             pull(from: half + 11, to: card + 11)
@@ -238,13 +242,14 @@ final class FirstViewTouchTests: XCTestCase {
         let before = try MapScreen.read(app)
         XCTAssertFalse(before.markersInView(top: 110).isEmpty, "Markers show above the sheet at half the screen")
 
-        app.buttons["lead-route"].tap()
+        // A marker above the sheet, pressed.
+        let marker = try XCTUnwrap(before.markersInView(top: 110).first)
+        Touch.perform([[(CGPoint(x: marker.frame.midX, y: marker.frame.midY), 0), (CGPoint(x: marker.frame.midX, y: marker.frame.midY), 0.08)]])
         let name = app.staticTexts["pharmacy-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         settle()
         let opened = try MapScreen.read(app)
-        XCTAssertEqual(opened.sheetTop, before.sheetTop, accuracy: 2, "The pharmacy's sheet stands as high as the results' under it")
-        XCTAssertLessThan(try XCTUnwrap(opened.markers[opened.picked ?? ""]).midY, opened.sheetTop - 20, "Its marker stands above it")
+        XCTAssertLessThan(try XCTUnwrap(opened.markers[opened.picked ?? ""]).midY, opened.sheetTop - 20, "Its marker stands above its details")
         app.buttons["close"].tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         settle()

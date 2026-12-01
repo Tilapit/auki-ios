@@ -116,7 +116,6 @@ struct Texts: Sendable {
     var fallbackName: String { pick("Apteekki", "Pharmacy") }
     var noPrescriptions: String { pick("Ei reseptilääkkeitä", "No prescriptions") }
     var map: String { pick("Kartta", "Map") }
-    var showOnMap: String { pick("Näytä kartalla", "Show on the map") }
 
     var approximateTitle: String { pick("Sijaintisi on likimääräinen", "Your location is approximate") }
     var approximateBody: String { pick("Etäisyydet voivat heittää.", "Distances may be off.") }
@@ -146,6 +145,14 @@ struct Texts: Sendable {
         pick("Sulkeutuu \(closes), olisit perillä \(arrive).", "Closes \(closes), you would arrive \(arrive).")
     }
     var nextOpen: String { pick("Seuraava auki", "Next open") }
+    /// Under a far open pharmacy, when every nearer one is closed.
+    func closerClosed(_ count: Int) -> String { pick("Lähemmät \(count) apteekkia ovat kiinni.", "The \(count) closer pharmacies are closed.") }
+    /// Under an open pharmacy, when nearer ones have hours that can't be read: it is the nearest we know of.
+    func closerUnknown(_ count: Int) -> String {
+        count == 1
+            ? pick("Lähempänä on yksi apteekki, jonka aukioloaikoja ei tiedetä.", "One closer pharmacy has no known opening hours.")
+            : pick("Lähempänä on \(count) apteekkia, joiden aukioloaikoja ei tiedetä.", "\(count) closer pharmacies have no known opening hours.")
+    }
 
     // MARK: A pharmacy's status
 
@@ -219,7 +226,7 @@ struct Texts: Sendable {
     var route: String { pick("Reitti", "Route") }
     /// What the route button does, for a screen reader. Too far to walk: the map app picks how to get there.
     func routeLabel(_ name: String, walking: Bool) -> String {
-        walking ? pick("Kävelyreitti: \(name)", "Walking directions to \(name)") : pick("Reitti: \(name)", "Directions to \(name)")
+        walking ? pick("Reitti kävellen: \(name)", "Route on foot to \(name)") : pick("Reitti: \(name)", "Route to \(name)")
     }
     var call: String { pick("Soita", "Call") }
     func callLabel(_ name: String) -> String { pick("Soita: \(name)", "Call \(name)") }
@@ -238,7 +245,19 @@ struct Texts: Sendable {
         }
     }
 
-    var appleRoute: String { pick("Reitti Apple Kartoissa", "Route in Apple Maps") }
+    /// Under "Reitti" on the route button: where it opens.
+    var appleIn: String { pick("Apple Kartoissa", "in Apple Maps") }
+    /// The other map app, as a row.
+    var googleRoute: String { pick("Reitti Google Mapsissa", "Route in Google Maps") }
+    /// A row of the card and of the details: this as its title, the pharmacy and how far under it.
+    var outOfStockTitle: String { pick("Ei varastossa? Seuraava auki", "Not in stock? Next open") }
+    /// The second line of that row: "Kampin apteekki, 4 min, auki klo 19 asti".
+    func nextDetails(_ row: Row, now: Int) -> String {
+        let status = status(row.status, zone: row.pharmacy.zone, now: now)
+        return [row.pharmacy.name ?? fallbackName, row.showsStreet ? row.pharmacy.street : nil, travel(row).primary, status.prefix(1).lowercased() + status.dropFirst()]
+            .compactMap { $0 }
+            .joined(separator: ", ")
+    }
     var handOff: String {
         pick("Reitti avautuu karttasovelluksessa, ja linkissä on vain apteekin sijainti.", "The route opens in the map app, and the link carries only the pharmacy's position.")
     }

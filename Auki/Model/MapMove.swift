@@ -12,9 +12,9 @@ enum MapMove {
     static let above: CGFloat = 34
     static let below: CGFloat = 46
 
-    /// How much of the screen a pharmacy's sheet covers at half the screen. The system's medium
+    /// How much of the screen the sheet covers at half the screen. The system's medium
     /// place is a little more than half: 459 of 874 points on an iPhone 17 with iOS 27.2.
-    static let detailsShare: CGFloat = 0.53
+    static let halfShare: CGFloat = 0.53
 
     enum Answer: Equatable {
         /// The pharmacy shows where it is: the map stands still.
