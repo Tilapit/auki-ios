@@ -211,8 +211,10 @@ struct ResultsSheet: View {
                 if let lifted = places.lifted, !list.isEmpty {
                     // The way to the list, right under the last whole section that fits: over the later
                     // ones, which a pull up shows. It is gone as soon as the sheet leaves its card.
-                    LiftedRow(top: lifted, cardHeight: cardHeight) {
+                    LiftedRow(top: lifted, cardHeight: cardHeight) { gone in
                         othersRow {
+                            // Gone at once: under it the list is already there.
+                            gone()
                             onExpand()
                             proxy.scrollTo(Self.listTop, anchor: .top)
                         }
@@ -461,22 +463,27 @@ struct SheetGrabber: View {
 private struct LiftedRow<Content: View>: View {
     let top: CGFloat
     let cardHeight: CGFloat
-    @ViewBuilder let content: Content
+    @ViewBuilder let content: (_ gone: @escaping () -> Void) -> Content
 
     /// Pulled this far above its card, the sheet already shows what it is on its way to.
     private static var listFrom: CGFloat { 24 }
     @State private var shown = true
+    /// Pressed: not shown again before the sheet has been away from its card.
+    @State private var pressed = false
 
     var body: some View {
         ZStack(alignment: .top) {
             Color.clear
                 .allowsHitTesting(false)
-                .onGeometryChange(for: Bool.self) { $0.size.height + SheetFold.grabber < cardHeight + Self.listFrom } action: { shown = $0 }
-            if shown {
+                .onGeometryChange(for: Bool.self) { $0.size.height + SheetFold.grabber < cardHeight + Self.listFrom } action: {
+                    shown = $0
+                    if !$0 { pressed = false }
+                }
+            if shown, !pressed {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: top)
                     Palette.sheet.frame(height: 18)
-                    content.background(Palette.sheet)
+                    content { pressed = true }.background(Palette.sheet)
                     Palette.sheet
                 }
                 .transition(.opacity)

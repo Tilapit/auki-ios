@@ -72,8 +72,9 @@ struct ResultsView: View {
             let inset = geometry.safeAreaInsets.bottom
             let heights = SheetFold.heights(ends: ends, screen: screen, inset: inset)
             let half = SheetFold.stopsAtHalf(card: heights.card, screen: screen, inset: inset)
-            // Nil until the details are measured, in the same moment they are drawn: the sheet stands where it did until then.
-            let fold = opened.flatMap { row in detailsEnds.flatMap { $0.id == row.id ? SheetFold.details(ends: $0.ends, screen: screen, inset: inset) : nil } }
+            // Nil until the details are measured, in the same moment they are drawn: the sheet stands where it did until
+            // then. From one pharmacy to the next, the last one's until the new one's are there.
+            let fold = opened.flatMap { _ in detailsEnds.map { SheetFold.details(ends: $0.ends, screen: screen, inset: inset) } }
             PharmacyMap(
                 listing: listing, now: now, selectedID: model.selectedID, look: look,
                 // What the sheet covers is not map to look at: framing and the map's own buttons stay above it.
@@ -93,8 +94,8 @@ struct ResultsView: View {
                     if rest == .half { rest = .card }
                 }
                 // The details are measured: the map knows how much of it they cover.
-                .onChange(of: fold) {
-                    guard fold != nil, let row = toReveal, row.id == model.selectedID else { return }
+                .onChange(of: detailsEnds?.id) {
+                    guard let row = toReveal, row.id == model.selectedID, row.id == detailsEnds?.id else { return }
                     toReveal = nil
                     reveal(row)
                 }
@@ -244,7 +245,7 @@ struct ResultsView: View {
         let another = !detailsShown || model.selectedID != row.id
         lastPickedID = row.id
         if model.selectedID != row.id { model.selectedID = row.id }
-        showDetails(row)
+        showDetails(another: another)
         if another, detailsShown {
             toReveal = row
         } else {
@@ -260,8 +261,8 @@ struct ResultsView: View {
     }
 
     /// The picked pharmacy's details take the results' place: with the map above them, or fully up
-    /// from a press on the card. Open already, they stay where they are.
-    private func showDetails(_ row: Row) {
+    /// from a press on the card. Another pharmacy's, as "Seuraava auki", come with the map above them too.
+    private func showDetails(another: Bool) {
         #if DEBUG
         // `-details closed`: the pick of `-select` is shown as it is with its details closed.
         if DebugOptions.value("details") == "closed", debugPick {
@@ -269,7 +270,7 @@ struct ResultsView: View {
             return
         }
         #endif
-        if !detailsShown || opensInFull || stand.details == .down {
+        if another || opensInFull || stand.details == .down {
             let place: DetailsRest = opensInFull ? .full : Self.startDetails
             stand.move(details: place)
             stand.cancelWaiting()
