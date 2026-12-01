@@ -26,6 +26,8 @@ struct PharmacySheet: View {
     /// The country picked in the prescription banner, kept on the device; empty while none has been picked.
     @AppStorage(HomeCountry.key) private var pickedHome = ""
     @State private var medicineOpen = false
+    /// The finger on the sheet: one that has dragged it presses nothing in it.
+    @State private var finger = SheetFinger()
 
     private let guidance = Guidance.bundled
     /// What the details show by the pharmacy's country, from the web's export (`Details`).
@@ -63,6 +65,7 @@ struct PharmacySheet: View {
         }
         // The grabber stays at the sheet's edge while its content scrolls.
         .overlay(alignment: .top) { SheetGrabber(label: texts.showMore, action: onGrabber) }
+        .follows(finger)
         .tint(Palette.action)
         .sheet(isPresented: $medicineOpen) {
             if let details, let provider = details.provider(for: pharmacy.country) {
@@ -131,7 +134,7 @@ struct PharmacySheet: View {
     }
 
     private var closeButton: some View {
-        Button(action: onClose) {
+        Button { finger.press(onClose) } label: {
             Image(systemName: "xmark")
                 .font(.footnote.weight(.bold))
                 // The mark stops growing where it would outgrow its disc.
@@ -223,7 +226,7 @@ struct PharmacySheet: View {
         VStack(spacing: 10) {
             if let route = URL(string: Handoff.appleDirections(to: pharmacy.position, walking: walking)) {
                 Button {
-                    openURL(route)
+                    finger.press { openURL(route) }
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: walking ? "figure.walk" : "arrow.triangle.turn.up.right.diamond")
@@ -244,7 +247,7 @@ struct PharmacySheet: View {
             lower {
                 if let phone = pharmacy.phone, let call = Handoff.call(phone).flatMap(URL.init(string:)) {
                     Button {
-                        openURL(call)
+                        finger.press { openURL(call) }
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "phone")
@@ -256,7 +259,7 @@ struct PharmacySheet: View {
                     .accessibilityLabel(texts.callLabel(name))
                     .accessibilityIdentifier("call")
                 }
-                Button(action: onShowOnMap) {
+                Button { finger.press(onShowOnMap) } label: {
                     Text(texts.showOnMap)
                         .frame(maxWidth: .infinity, minHeight: 26)
                 }
@@ -268,7 +271,7 @@ struct PharmacySheet: View {
             // Named as the sheet it opens, with where the check is made under the name. It asks nothing until it is pressed.
             if let details, let provider = details.provider(for: pharmacy.country) {
                 Button {
-                    medicineOpen = true
+                    finger.press { medicineOpen = true }
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "magnifyingglass")
@@ -309,7 +312,7 @@ struct PharmacySheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let lookup = duty.lookup, let url = URL(string: lookup.url(language)) {
                     Button {
-                        openURL(url)
+                        finger.press { openURL(url) }
                     } label: {
                         DutyRow(icon: "magnifyingglass", title: (lookup.covers == "regions" ? words.regions : words.find)(language), sub: lookup.site, leaves: true)
                     }
@@ -318,7 +321,7 @@ struct PharmacySheet: View {
                 }
                 if let phone = duty.phone, let call = URL(string: "tel:\(phone.tel)") {
                     Button {
-                        openURL(call)
+                        finger.press { openURL(call) }
                     } label: {
                         DutyRow(icon: "phone", title: words.call(language).filling(["number": phone.shown]), sub: [words.callSub(language), phone.price?(language)].compactMap { $0 }.joined(separator: ". "), leaves: false)
                     }

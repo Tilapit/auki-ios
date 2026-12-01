@@ -22,6 +22,8 @@ struct MedicineSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var name = ""
     @FocusState private var fieldFocused: Bool
+    /// The finger on the sheet: one that has dragged it presses nothing in it.
+    @State private var finger = SheetFinger()
 
     private var language: Language { texts.language }
     private var service: Details.Medicine.ServiceTexts { provider.texts }
@@ -37,7 +39,7 @@ struct MedicineSheet: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("medicine-title")
                     Spacer(minLength: 0)
-                    Button(action: onClose) {
+                    Button { finger.press(onClose) } label: {
                         Image(systemName: "xmark")
                             .font(.footnote.weight(.bold))
                             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -99,7 +101,7 @@ struct MedicineSheet: View {
                     }
                 }
 
-                Button(action: open) {
+                Button { finger.press(open) } label: {
                     HStack(spacing: 10) {
                         Text(service.open(language))
                             .multilineTextAlignment(.leading)
@@ -145,6 +147,7 @@ struct MedicineSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDismissesKeyboard(.interactively)
+        .follows(finger)
         .tint(Palette.action)
     }
 

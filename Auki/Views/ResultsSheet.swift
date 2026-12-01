@@ -35,6 +35,8 @@ struct ResultsSheet: View {
     @State private var counterOpen = false
     /// What to bring into view, once.
     @State private var scrollTarget: String?
+    /// The finger on the sheet: one that has dragged it presses nothing in it.
+    @State private var finger = SheetFinger()
 
     private let guidance = Guidance.bundled
 
@@ -59,6 +61,7 @@ struct ResultsSheet: View {
             SheetGrabber(label: expanded ? texts.showLess : texts.showMore, action: onGrabber)
             content
         }
+        .follows(finger)
         .tint(Palette.action)
         .fullScreenCover(isPresented: $counterOpen) {
             if let card = guide?.card {
@@ -102,7 +105,7 @@ struct ResultsSheet: View {
                             .ends(.card)
                         // "Näytä apteekissa", under the card of the pharmacy it is for: only where the card has something to ask for.
                         if let guide, let card = guide.card, !card.formats.isEmpty {
-                            CounterRow(inLanguage: guide.inLanguage(texts.language)) { counterOpen = true }
+                            CounterRow(inLanguage: guide.inLanguage(texts.language)) { finger.press { counterOpen = true } }
                                 .padding(.horizontal, 20)
                                 .padding(.bottom, 14)
                                 .ends(.counter)
@@ -123,12 +126,12 @@ struct ResultsSheet: View {
                             count: (listing.isStale ? listing.rows : listing.others).count,
                             order: listing.onFoot ? texts.byWalking : texts.byStraight,
                             expanded: expanded,
-                            action: onExpand
+                            action: { finger.press(onExpand) }
                         )
                         .ends(.others)
 
                         ForEach(listing.isStale ? listing.rows : listing.others) { row in
-                            PharmacyRow(row: row, now: now, selected: row.id == selectedID) { onSelect(row) }
+                            PharmacyRow(row: row, now: now, selected: row.id == selectedID) { finger.press { onSelect(row) } }
                                 .equatable()
                                 .id(row.id)
                         }
@@ -179,29 +182,29 @@ struct ResultsSheet: View {
                 LeadCard(
                     label: texts.picked, row: pick, now: now,
                     ehditko: pick.walk.map { Ehditko.answer(status: pick.status, walkMin: $0.minutes, now: now) } ?? .none,
-                    selected: true, first: true, onOpen: { onOpen(pick) }
-                ) { onSelect(pick) }
+                    selected: true, first: true, onOpen: { finger.press { onOpen(pick) } }
+                ) { finger.press { onSelect(pick) } }
                 if let nearest = listing.headed {
-                    BackToNearest(title: listing.lead == nil ? texts.backToFirstToOpen : texts.backToNearestOpen, row: nearest, action: onNearest)
+                    BackToNearest(title: listing.lead == nil ? texts.backToFirstToOpen : texts.backToNearestOpen, row: nearest, action: { finger.press(onNearest) })
                 }
             }
         } else if let lead = listing.lead {
             VStack(alignment: .leading, spacing: 14) {
-                LeadCard(label: texts.nearestOpen, row: lead, now: now, ehditko: listing.ehditko, selected: lead.id == selectedID, first: true, onOpen: { onOpen(lead) }) { onSelect(lead) }
+                LeadCard(label: texts.nearestOpen, row: lead, now: now, ehditko: listing.ehditko, selected: lead.id == selectedID, first: true, onOpen: { finger.press { onOpen(lead) } }) { finger.press { onSelect(lead) } }
                 // Too late for the one that is open: the next one a walk still reaches in time.
                 if case .tooLate = listing.ehditko, let next = listing.nextOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
-                    LeadCard(label: texts.nextOpen, row: next, now: now, checked: false, selected: next.id == selectedID, onOpen: { onOpen(next) }) { onSelect(next) }
+                    LeadCard(label: texts.nextOpen, row: next, now: now, checked: false, selected: next.id == selectedID, onOpen: { finger.press { onOpen(next) } }) { finger.press { onSelect(next) } }
                 }
                 if listing.leadIsFar, let first = listing.firstToOpen {
                     Rectangle().fill(Palette.hair).frame(height: 1)
-                    LeadCard(label: texts.opensFirst, row: first, now: now, compact: true, selected: first.id == selectedID, onOpen: { onOpen(first) }) { onSelect(first) }
+                    LeadCard(label: texts.opensFirst, row: first, now: now, compact: true, selected: first.id == selectedID, onOpen: { finger.press { onOpen(first) } }) { finger.press { onSelect(first) } }
                 }
             }
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 if let first = listing.firstToOpen {
-                    LeadCard(label: texts.opensFirst, row: first, now: now, selected: first.id == selectedID, first: true, onOpen: { onOpen(first) }) { onSelect(first) }
+                    LeadCard(label: texts.opensFirst, row: first, now: now, selected: first.id == selectedID, first: true, onOpen: { finger.press { onOpen(first) } }) { finger.press { onSelect(first) } }
                 }
                 EmergencyLink()
             }
