@@ -93,6 +93,8 @@ struct LeadCard: View {
     var rows: [GroupRow] = []
     /// The rows must be seen first: the duty lookup, the way back from a picked pharmacy.
     var keepsRows = false
+    /// The way to the list lies over the rows.
+    var coversRows = false
     /// The first card of the sheet: its head is what the sheet shows at its lowest place.
     var first = true
     let onOpen: () -> Void
@@ -118,6 +120,7 @@ struct LeadCard: View {
                 RowGroup(rows: rows)
                     .ends(first ? (showsActions || tooLate ? .rows : .card) : nil)
                     .ends(first && keepsRows ? .keep : nil)
+                    .accessibilityHidden(coversRows)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

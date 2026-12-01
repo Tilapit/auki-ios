@@ -125,7 +125,8 @@ final class SheetDragTouchTests: XCTestCase {
         XCTAssertGreaterThan(name.frame.minY, size.height * 0.35, "The map shows above the details")
         for rest in rests {
             let button = app.buttons["medicine"].frame
-            drag(x: button.midX, from: button.midY, to: button.midY - 360, rest: rest)
+            // (A little less than the sheet's whole way: what is left over of a longer pull scrolls the content.)
+            drag(x: button.midX, from: button.midY, to: button.midY - 320, rest: rest)
             XCTAssertFalse(app.staticTexts["medicine-title"].exists, "Dragged by, not pressed")
             XCTAssertLessThan(name.frame.minY, size.height * 0.25, "The sheet comes fully up")
             let up = app.buttons["medicine"].frame

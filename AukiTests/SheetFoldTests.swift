@@ -35,6 +35,9 @@ struct SheetFoldTests {
         let places = SheetFold.heights(ends: abroad, screen: 874, inset: 34)
         #expect(places.card == grabber + 254 + 65 + 12 - 34)
         #expect(places.lifted == 254)
+        // What it lies over: the rows and the prescription's section, not the card's buttons.
+        #expect(!places.covers(.card))
+        #expect(places.covers(.rows) && places.covers(.lead))
         // A smaller screen, where that stands at about half: in 60 % of it, and still with the way to the list.
         let small = SheetFold.heights(ends: abroad, screen: 667)
         #expect(small.card == grabber + 254 + 65 + 8)
@@ -45,6 +48,7 @@ struct SheetFoldTests {
         let tall = SheetFold.heights(ends: abroad, screen: 2200)
         #expect(tall.card == grabber + 1029 + 8)
         #expect(tall.lifted == nil)
+        #expect(!tall.covers(.lead), "Nothing is covered")
     }
 
     @Test func aSecondPharmacyInTheCardStaysWholeWhereItFits() {

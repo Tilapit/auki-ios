@@ -77,14 +77,13 @@ final class FirstViewTouchTests: XCTestCase {
 
     func testTheCardsRowsWaitUnderTheWayToTheListAndAPullUpShowsThem() throws {
         let next = app.buttons["next-open"]
-        XCTAssertTrue(next.exists, "\"Ei varastossa? Seuraava auki\" is a row of the card")
-        XCTAssertFalse(next.isHittable, "In the first view the way to the list lies over it")
+        XCTAssertFalse(next.exists, "In the first view the way to the list lies over the card's row")
         XCTAssertTrue(app.buttons["lead-route"].isHittable)
         XCTAssertLessThan(app.buttons["lead-route"].frame.maxY, app.buttons["others-row"].frame.minY, "The card's buttons, then the way to the list")
         let grabber = app.buttons["sheet-grabber"].firstMatch
         grabber.tap()
         settle()
-        XCTAssertTrue(next.isHittable, "One place up the row is in view")
+        XCTAssertTrue(next.isHittable, "One place up \"Ei varastossa? Seuraava auki\" is in view")
         XCTAssertTrue(app.buttons["others-row"].isHittable)
         XCTAssertLessThan(next.frame.maxY, app.buttons["others-row"].frame.midY, "And the way to the list after it")
     }
@@ -197,11 +196,12 @@ final class FirstViewTouchTests: XCTestCase {
         try assertAtHalf("From the card")
         pull(from: half + 11, to: 110)
         XCTAssertLessThan(try edge, screen.height * 0.2, "Pulled on to the top, it rests at the list")
-        // Scrolled, and pulled down by its grabber to the middle of the screen.
+        // Scrolled, and pulled down by its grabber to the middle of the screen. (The stop reaches
+        // 40 points under half and as far over it: the card's own place is 83 points under it in Kamppi.)
         app.scrollViews.firstMatch.swipeUp(velocity: .fast)
         settle()
         XCTAssertFalse(app.buttons["lead-card"].isHittable, "The card is scrolled out of view")
-        pull(from: try edge + 11, to: half + 11)
+        pull(from: try edge + 11, to: half - 20)
         try assertAtHalf("From the list")
         XCTAssertTrue(app.buttons["others-row"].label.contains("apteekki"), "The row says how many again: \(app.buttons["others-row"].label)")
         // The row opens the list from here too.

@@ -17,8 +17,8 @@ struct ResultsSheet: View {
     let opened: Row?
     /// True when the details are fully up: what the grabber does next.
     let openedInFull: Bool
-    /// Where the way to the list lies while the sheet stands at its card (`SheetFold.Places`).
-    let lifted: CGFloat?
+    /// The sheet's lower places, and where the way to the list lies while it stands at its card.
+    let places: SheetFold.Places
     /// How tall the sheet is at its card, all the way down.
     let cardHeight: CGFloat
     /// A row or a marker: the pharmacy's details, with the map above them.
@@ -57,6 +57,9 @@ struct ResultsSheet: View {
 
     /// True when the sheet is fully up, with the list in view.
     private var expanded: Bool { rest == .list }
+
+    /// True while the way to the list lies over this section: what can't be seen isn't there for VoiceOver either.
+    private func covered(_ section: SheetFold.Section) -> Bool { (rest == .card || rest == .peek) && places.covers(section) }
 
     /// The country of the pharmacy the card leads with: at a border the guidance matches the pharmacy the user is sent to.
     private var here: String? { (listing.lead ?? listing.firstToOpen ?? listing.rows.first)?.pharmacy.country }
@@ -171,7 +174,7 @@ struct ResultsSheet: View {
                             .ends(.others)
                             .id(Self.listTop)
                             // One of the two is the way to the list at a time.
-                            .accessibilityHidden(lifted != nil && (rest == .card || rest == .peek))
+                            .accessibilityHidden(places.lifted != nil && (rest == .card || rest == .peek))
 
                         ForEach(list) { row in
                             PharmacyRow(row: row, now: now, selected: row.id == selectedID, ruled: row.id != list.first?.id) { finger.press { onSelect(row) } }
@@ -188,7 +191,7 @@ struct ResultsSheet: View {
             }
             .onPreferenceChange(SheetEnds.self) { ends in onMeasure(nil, ends) }
             .overlay(alignment: .top) {
-                if let lifted, !list.isEmpty {
+                if let lifted = places.lifted, !list.isEmpty {
                     // The way to the list, right under the last whole section that fits: over the later
                     // ones, which a pull up shows. It is gone as soon as the sheet leaves its card.
                     LiftedRow(top: lifted, cardHeight: cardHeight) {
@@ -281,7 +284,7 @@ struct ResultsSheet: View {
                     .ends(.second)
                     .ends(.keep)
             }
-            if abroad { banner }
+            if abroad { banner.accessibilityHidden(covered(.lead)) }
         }
     }
 
@@ -289,6 +292,7 @@ struct ResultsSheet: View {
         LeadCard(
             label: label, row: row, address: address(row), now: now, ehditko: ehditko, context: context, showsActions: showsActions,
             provider: provider(row), details: details, finger: finger, rows: rows.compactMap { $0 }, keepsRows: rows.contains { $0?.id.hasPrefix("duty") == true || $0?.id == "back-to-nearest" },
+            coversRows: covered(.rows),
             onOpen: { finger.press { onOpen(row) } },
             onMedicine: { medicineFor = row }
         )
@@ -302,6 +306,7 @@ struct ResultsSheet: View {
         )
         .ends(.second)
         .ends(promoted ? .keep : nil)
+        .accessibilityHidden(covered(.second))
     }
 
     private var isTooLate: Bool {
@@ -379,7 +384,7 @@ struct ResultsSheet: View {
 extension ResultsSheet: Equatable {
     nonisolated static func == (a: ResultsSheet, b: ResultsSheet) -> Bool {
         a.listing == b.listing && a.now == b.now && a.rest == b.rest && a.selectedID == b.selectedID && a.opened == b.opened
-            && a.openedInFull == b.openedInFull && a.lifted == b.lifted && a.cardHeight == b.cardHeight
+            && a.openedInFull == b.openedInFull && a.places == b.places && a.cardHeight == b.cardHeight
     }
 }
 

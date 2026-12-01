@@ -109,7 +109,7 @@ struct ResultsView: View {
                     ResultsSheet(
                         listing: listing, now: now, rest: rest, selectedID: model.selectedID,
                         opened: opened, openedInFull: detailsRest == .full,
-                        lifted: heights.lifted, cardHeight: heights.card + inset,
+                        places: heights, cardHeight: heights.card + inset,
                         onSelect: select,
                         onOpen: open,
                         onClose: close,

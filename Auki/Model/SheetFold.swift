@@ -49,6 +49,15 @@ enum SheetFold {
         /// the sheet holds: right under the last whole section that fits, over the later ones. Nil
         /// where that is its own place over the list, or where there is no room for it.
         var lifted: CGFloat?
+        /// The last section in view over it then: what comes after is covered.
+        var last: Section?
+
+        /// True where the way to the list lies over this section.
+        func covers(_ section: Section) -> Bool {
+            let order: [Section] = [.card, .rows, .second, .lead]
+            guard lifted != nil, let last, let end = order.firstIndex(of: last), let at = order.firstIndex(of: section) else { return false }
+            return at > end
+        }
     }
 
     /// The sheet's two lower places. `card` ends under the way to the list, which is always in
@@ -70,16 +79,20 @@ enum SheetFold {
         // The way to the list with the room over it.
         let others = ends[.others].flatMap { end in ends[.lead].map { end - $0 } } ?? 0
         let keep = ends[.keep] ?? 0
-        let folds = [Section.lead, .second, .rows, .card].compactMap { ends[$0] }.filter { $0 >= keep }
-        if let fold = folds.first(where: { height($0 + others) <= underHalf }) ?? folds.first(where: { height($0 + others) <= limit }) {
-            card = height(fold + others)
-            if others > 0, fold != ends[.lead] { lifted = fold }
-        } else if let alone = folds.last, height(alone) <= limit {
-            card = height(alone)
+        let folds = [Section.lead, .second, .rows, .card].compactMap { section in ends[section].map { (section: section, end: $0) } }.filter { $0.end >= keep }
+        var last: Section?
+        if let fold = folds.first(where: { height($0.end + others) <= underHalf }) ?? folds.first(where: { height($0.end + others) <= limit }) {
+            card = height(fold.end + others)
+            if others > 0, fold.end != ends[.lead] {
+                lifted = fold.end
+                last = fold.section
+            }
+        } else if let alone = folds.last, height(alone.end) <= limit {
+            card = height(alone.end)
         }
         // The lowest place is the head alone, and always clearly lower than the card's.
         let peek = min(ends[.head].map(height) ?? 112, card - apart)
-        return Places(peek: max(peek, 72), card: card, lifted: lifted)
+        return Places(peek: max(peek, 72), card: card, lifted: lifted, last: last)
     }
 
     /// Where a pharmacy's details rest with the map above them: under its hours and contacts when
