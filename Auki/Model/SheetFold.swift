@@ -28,6 +28,8 @@ enum SheetFold {
     static let share: CGFloat = 0.6
     /// The same under a pharmacy's sheet, which at half the screen covers a little more than half of it.
     static let underDetails: CGFloat = 0.5
+    /// Two places this close to one another would be one: the finger could not tell them apart.
+    static let apart: CGFloat = 60
 
     /// The sheet's two lower places: `peek`, the head of the card alone, for the map; and `card`,
     /// where it starts. `card` ends under "Muut lähellä" when everything above that fits in 60 %
@@ -47,7 +49,22 @@ enum SheetFold {
         let fitting = [Section.others, .banner, .counter, .card].compactMap(height).first { $0 <= limit }
         let card = fitting ?? (ends.isEmpty ? 300 : limit)
         // The lowest place is the head alone, and always clearly lower than the card's.
-        let peek = min(height(.head) ?? 112, card - 60)
+        let peek = min(height(.head) ?? 112, card - apart)
         return (max(peek, 72), card)
+    }
+
+    /// True when the sheet also stops at half the screen, between the card's place and the list.
+    /// It doesn't where the card's own place is about there already, or above it: abroad with
+    /// the counter row and the banner, with the largest text sizes, for a pharmacy that is picked.
+    ///
+    /// Half the screen is the system's own medium place, the one a pharmacy's sheet opens at, so
+    /// that the two stand at the same height; `MapMove.detailsShare` is how much of the screen it covers.
+    static func stopsAtHalf(card: CGFloat, screen: CGFloat, inset: CGFloat = 0) -> Bool {
+        half(screen: screen, inset: inset) - card >= apart
+    }
+
+    /// The height of half the screen as `heights` counts heights.
+    static func half(screen: CGFloat, inset: CGFloat = 0) -> CGFloat {
+        screen * MapMove.detailsShare - inset
     }
 }

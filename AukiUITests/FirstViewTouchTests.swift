@@ -142,18 +142,120 @@ final class FirstViewTouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["others-row"].label.contains("apteekki"), app.buttons["others-row"].label)
     }
 
-    func testASlowPullThatStopsShortGoesBackAndAFlickGoesOn() throws {
-        let grabber = app.buttons["sheet-grabber"].firstMatch
-        let rest = grabber.frame.minY
-        // Less than half the way to the list, and held still before it is let go: it comes back where it was.
-        var path = Touch.line(from: CGPoint(x: 201, y: rest + 11), to: CGPoint(x: 201, y: rest - 110), over: 0.6)
+    // MARK: Half the screen, between the card and the list
+
+    /// A finger that pulls the sheet slowly from one height of the screen to another and stands still before it lifts.
+    private func pull(from: CGFloat, to: CGFloat, x: CGFloat = 201, over seconds: Double = 0.8) {
+        var path = Touch.line(from: CGPoint(x: x, y: from), to: CGPoint(x: x, y: to), over: seconds)
         for _ in 1...18 { path.append((path.last!.point, path.last!.at + 1.0 / 60)) }
         Touch.perform([path])
+        settle(1.4)
+    }
+
+    private var edge: CGFloat { get throws { try MapScreen.read(app).sheetTop } }
+
+    /// The sheet stands at half the screen, where the system's medium place is: a little more than half of it is the sheet's.
+    private func assertAtHalf(_ what: String, line: UInt = #line) throws {
+        let top = try edge
+        XCTAssertEqual(top / screen.height, 0.475, accuracy: 0.02, "\(what): at half the screen. The edge is at \(top) of \(screen.height)", line: line)
+        XCTAssertTrue(app.buttons["lead-card"].isHittable, "\(what): with the card in it", line: line)
+        XCTAssertGreaterThan(app.buttons["lead-card"].frame.minY, top, "\(what): the card from its upper edge", line: line)
+    }
+
+    func testASlowPullFromTheCardStopsAtHalfAndAShortOneGoesBack() throws {
+        let card = try edge
+        let half = screen.height * 0.475
+        XCTAssertGreaterThan(card - half, 100, "The first view is as it was: the sheet starts at its card, well under half the screen")
+        // Less than half the way there, and held still: it comes back where it was.
+        pull(from: card + 11, to: card + 11 - (card - half) * 0.35)
+        XCTAssertEqual(try edge, card, accuracy: 2, "Let go short of half the way to the stop, it comes back")
+        // To a little short of the stop, and to a little past it.
+        for part in [0.8, 1.3] {
+            pull(from: card + 11, to: card + 11 - (card - half) * part)
+            try assertAtHalf("Pulled \(part) of the way")
+            // The others under the card: the first ones are in view, and the row still says how many and opens the list.
+            XCTAssertTrue(app.buttons.matching(identifier: "pharmacy-row").firstMatch.isHittable, "The first of the others are in view")
+            XCTAssertTrue(app.buttons["others-row"].label.contains("apteekki"), app.buttons["others-row"].label)
+            // And down again.
+            pull(from: half + 11, to: card + 11)
+            XCTAssertEqual(try edge, card, accuracy: 2, "Pulled down to the card, it rests there")
+        }
+        // By the card itself, not by the grabber, and let go while the finger still moves, slowly.
+        Touch.perform([Touch.line(from: CGPoint(x: 120, y: card + 100), to: CGPoint(x: 120, y: card + 100 - (card - half)), over: 1.2)])
         settle()
-        XCTAssertEqual(grabber.frame.minY, rest, accuracy: 2, "Let go short of half way, it comes back")
-        // A quick pull of the same length goes on to the list.
-        Touch.perform([Touch.line(from: CGPoint(x: 120, y: rest + 90), to: CGPoint(x: 120, y: rest - 60), over: 0.25)])
+        try assertAtHalf("Pulled by the card")
+    }
+
+    func testFromHalfTheSheetGoesUpToTheListAndFromTheListSlowlyDownToHalf() throws {
+        let card = try edge
+        let half = screen.height * 0.475
+        pull(from: card + 11, to: half + 11)
+        try assertAtHalf("From the card")
+        pull(from: half + 11, to: 110)
+        XCTAssertLessThan(try edge, screen.height * 0.2, "Pulled on to the top, it rests at the list")
+        // Scrolled, and pulled down by its grabber to the middle of the screen.
+        app.scrollViews.firstMatch.swipeUp(velocity: .fast)
         settle()
-        XCTAssertLessThan(grabber.frame.minY, screen.height * 0.2, "A flick goes on to the next place")
+        XCTAssertFalse(app.buttons["lead-card"].isHittable, "The card is scrolled out of view")
+        pull(from: try edge + 11, to: half + 11)
+        try assertAtHalf("From the list")
+        XCTAssertTrue(app.buttons["others-row"].label.contains("apteekki"), "The row says how many again: \(app.buttons["others-row"].label)")
+        // The row opens the list from here too.
+        app.buttons["others-row"].tap()
+        settle()
+        XCTAssertLessThan(try edge, screen.height * 0.2, "A press on the row opens the list")
+    }
+
+    func testAFlickFromTheCardGoesOn() throws {
+        let card = try edge
+        Touch.perform([Touch.line(from: CGPoint(x: 120, y: card + 90), to: CGPoint(x: 120, y: card - 60), over: 0.25)])
+        settle()
+        let top = try edge
+        XCTAssertLessThan(top, screen.height * 0.52, "A quick pull goes on, to half the screen or to the list: \(top)")
+    }
+
+    func testAPressOnTheGrabberGoesOnePlaceUpAtATime() throws {
+        let card = try edge
+        let grabber = app.buttons["sheet-grabber"].firstMatch
+        grabber.tap()
+        settle()
+        try assertAtHalf("A press on the grabber at the card")
+        XCTAssertEqual(grabber.label, "Näytä lisää")
+        grabber.tap()
+        settle()
+        XCTAssertLessThan(try edge, screen.height * 0.2, "A press at half opens the list")
+        XCTAssertEqual(grabber.label, "Näytä vähemmän")
+        grabber.tap()
+        settle()
+        XCTAssertEqual(try edge, card, accuracy: 2, "And one at the list brings the card back")
+    }
+
+    func testAtHalfTheMapCanBeUsedAndAPharmacyOpensAndClosesOverItWithTheMapStandingStill() throws {
+        let card = try edge
+        let half = screen.height * 0.475
+        pull(from: card + 11, to: half + 11)
+        try assertAtHalf("From the card")
+        let before = try MapScreen.read(app)
+        XCTAssertFalse(before.markersInView(top: 110).isEmpty, "Markers show above the sheet at half the screen")
+
+        app.buttons["lead-route"].tap()
+        let name = app.staticTexts["pharmacy-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        settle()
+        let opened = try MapScreen.read(app)
+        XCTAssertEqual(opened.sheetTop, before.sheetTop, accuracy: 2, "The pharmacy's sheet stands as high as the results' under it")
+        XCTAssertLessThan(try XCTUnwrap(opened.markers[opened.picked ?? ""]).midY, opened.sheetTop - 20, "Its marker stands above it")
+        app.buttons["close"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        settle()
+        let closed = try MapScreen.read(app)
+        let moved = opened.change(to: closed).moved
+        XCTAssertLessThan(moved, 2, "Closed, the map stands still")
+
+        // A pan of the map above the sheet.
+        let start = CGPoint(x: screen.width / 2, y: 190)
+        Touch.perform([Touch.line(from: start, to: CGPoint(x: start.x - 60, y: start.y + 40), over: 0.4)])
+        settle()
+        XCTAssertGreaterThan(closed.change(to: try MapScreen.read(app)).moved, 20, "The map pans under a finger, with the sheet at half the screen")
     }
 }

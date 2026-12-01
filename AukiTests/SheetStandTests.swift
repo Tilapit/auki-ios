@@ -74,5 +74,12 @@ struct SheetStandTests {
         #expect(scrolled == 0)
         stand.move(to: .card)
         #expect(scrolled == 1)
+        // Down to half the screen: the card is in it there too. From there to the card nothing is left to scroll.
+        stand.move(to: .list)
+        stand.move(to: .half)
+        #expect(scrolled == 2)
+        stand.move(to: .card)
+        stand.move(to: .half)
+        #expect(scrolled == 2)
     }
 }
