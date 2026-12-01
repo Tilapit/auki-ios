@@ -49,11 +49,9 @@ final class MainFlowTour: XCTestCase {
         let name = app.staticTexts["pharmacy-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         pause(3.5)
-        // The next open one takes its place, and comes down to the map with a press on the grabber.
+        // The next open one takes its place, with the map and its route above it.
         app.buttons["next-open"].tap()
-        pause(2)
-        app.buttons["sheet-grabber"].firstMatch.tap()
-        pause(2.5)
+        pause(3.2)
         app.buttons["close"].tap()
         pause(1.2)
 
@@ -73,5 +71,7 @@ final class MainFlowTour: XCTestCase {
         app.buttons["sheet-grabber"].firstMatch.tap()
         pause(3.2)
         mark("TOUR-END")
+        // The recorder's clock may run a little ahead: what it cuts at the end is still the app.
+        pause(6)
     }
 }
