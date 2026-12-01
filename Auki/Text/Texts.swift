@@ -252,8 +252,8 @@ struct Texts: Sendable {
     /// A row of the card and of the details: this as its title, the pharmacy and how far under it.
     var outOfStockTitle: String { pick("Ei varastossa? Seuraava auki", "Not in stock? Next open") }
     /// The second line of that row: "Kampin apteekki, 4 min, auki klo 19 asti".
-    func nextDetails(_ row: Row, now: Int) -> String {
-        let status = status(row.status, zone: row.pharmacy.zone, now: now)
+    func nextDetails(_ row: Row, now: Int, deviceZone: String = TimeZone.current.identifier) -> String {
+        let status = status(row.status, zone: row.pharmacy.zone, now: now, deviceZone: deviceZone)
         return [row.pharmacy.name ?? fallbackName, row.showsStreet ? row.pharmacy.street : nil, travel(row).primary, status.prefix(1).lowercased() + status.dropFirst()]
             .compactMap { $0 }
             .joined(separator: ", ")
