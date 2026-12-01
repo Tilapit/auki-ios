@@ -6,12 +6,12 @@ The iOS app of [Auki](https://auki.vercel.app): the nearest open pharmacy, on a 
 
 A job application project by Janne Lappi for Treat Health. Not a Treat product, and not affiliated with Treat Health.
 
-<a href="docs/main-flow.mp4"><img src="docs/main-flow.gif" width="270" align="right" alt="The main flow: the first window; the first view in Kamppi, Helsinki, with the nearest open pharmacy's card, two minutes away on foot, and the others as one row under it; the list; that pharmacy's details in full; then Riga through the place search, where the nearest open one is eight minutes away and closes in half an hour"></a>
+<a href="docs/main-flow.mp4"><img src="docs/main-flow.gif" width="270" align="right" alt="The main flow: the first window's sky and street; the first view in Kamppi, Helsinki, with the nearest open pharmacy's card and its three buttons, and the others as one row under them; the list; the same card in full, in its own place; the next open pharmacy with its route on the map above it; then Riga through the place search, where a pull up shows the card's rows and what the country's pages say of a prescription from Finland"></a>
 
-**The main flow in 26 seconds**, on the right as a GIF and in full as a video ([`docs/main-flow.mp4`](docs/main-flow.mp4), which GitHub offers as a download), recorded in the Simulator on 30 Nov 2026 at 20.27 Helsinki time, standing in Kamppi:
-- the first window, then the first view: the card of the nearest open pharmacy, two minutes away on foot and closing at 21, with the minutes to spare, and the others as one row under it;
-- "Muut lähellä" pressed: the whole list; then the card pressed: that pharmacy's details in full;
-- then "Riika" typed into the place search. In Riga the nearest open pharmacy is eight minutes away and closes at 21 too, with 25 minutes to spare; under its card is the row that opens the counter card in Latvian.
+**The main flow in 39 seconds**, on the right as a GIF and in full as a video ([`docs/main-flow.mp4`](docs/main-flow.mp4), which GitHub offers as a download), recorded in the Simulator on 1 Dec 2026 at 15.13 Helsinki time, standing in Kamppi:
+- the first window, its sky at that hour's sun; then the first view: the card of the nearest open pharmacy, two minutes away on foot, with its row of three buttons, and the others as one row under them;
+- "Muut lähellä" pressed: the whole list; then the card pressed: that same card in full, in its own place, with the hours, the contacts and the rows under its buttons; then "Ei varastossa? Seuraava auki": the next one open takes its place, with its route on the map above it;
+- then "Riika" typed into the place search. In Riga the nearest open pharmacy is eight minutes away; a press on the grabber shows its card's rows, the counter card in Latvian among them, and another what the country's pages say of a prescription from Finland.
 
 Nothing in it is staged: real data, Apple's walking times, the real clock.
 

@@ -246,7 +246,8 @@ struct ResultsSheet: View {
             title: listing.isStale || listing.headed == nil ? texts.nearest : texts.others,
             count: list.count,
             order: listing.onFoot ? texts.byWalking : texts.byStraight,
-            expanded: expanded,
+            // The one that is lifted is the way to the list, never its heading.
+            expanded: expanded && action == nil,
             action: { finger.press(action ?? onExpand) }
         )
     }
