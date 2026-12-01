@@ -409,6 +409,16 @@ private struct ResultsBar: View {
 
     private var place: String { listing.place(searched: model.place?.name, in: texts.language) ?? texts.nearYou }
 
+    /// How many are open and at what time that was true. Where pharmacies take turns, closed doors
+    /// all around don't mean that nothing is open, and the bar doesn't say so.
+    private func line(_ searchedAt: Int) -> String {
+        if listing.isStale { return texts.updated(searchedAt) }
+        let country = (listing.lead ?? listing.firstToOpen ?? listing.rows.first)?.pharmacy.country
+        let rotates = country.flatMap { Guidance.bundled?.details?.duty.countries[$0]?.rotates } ?? false
+        if rotates, listing.dutyPlace == .lead, listing.openCount == 0, !listing.leadIsFar { return texts.dutyMayBeOpen }
+        return texts.openAt(listing.openCount, searchedAt)
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             AppMark(size: 30)
@@ -432,7 +442,7 @@ private struct ResultsBar: View {
                 .accessibilityIdentifier("search-elsewhere")
                 .disabled(model.isRefreshing)
                 if let searchedAt = model.searchedAt {
-                    Text(listing.isStale ? texts.updated(searchedAt) : texts.openAt(listing.openCount, searchedAt))
+                    Text(line(searchedAt))
                         .type(.bar, line: 1.3)
                         .foregroundStyle(Palette.meta)
                         .lineLimit(1)
