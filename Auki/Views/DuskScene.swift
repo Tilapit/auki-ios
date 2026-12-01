@@ -61,7 +61,7 @@ struct DuskScene<Left: View, Content: View, Actions: View>: View {
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(.white)
         .tint(.white)
-        .preferredColorScheme(.dark)
+        .background(DarkWindow())
         // Back from the background: the sun has moved.
         .onChange(of: scenePhase) { if scenePhase == .active { sky = Sky(at: Double(AppClock.now()), zone: TimeZone.current.identifier) } }
     }
@@ -72,6 +72,38 @@ struct DuskScene<Left: View, Content: View, Actions: View>: View {
             startPoint: .top, endPoint: .bottom
         )
     }
+}
+
+/// The status bar over the sky is white in both themes: while a dusk scene is in the window, the
+/// window is dark. (A preferred colour scheme would do it too, and stay: the results' sheet came up
+/// dark over a light map.)
+private struct DarkWindow: UIViewRepresentable {
+    final class Marker: UIView {
+        /// How many scenes are in a window: one may come before the other has gone.
+        private static var shown = 0
+
+        override func willMove(toWindow new: UIWindow?) {
+            super.willMove(toWindow: new)
+            guard let window, new == nil else { return }
+            Self.shown -= 1
+            if Self.shown == 0 { window.overrideUserInterfaceStyle = .unspecified }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let window else { return }
+            Self.shown += 1
+            window.overrideUserInterfaceStyle = .dark
+        }
+    }
+
+    func makeUIView(context: Context) -> Marker {
+        let marker = Marker()
+        marker.isUserInteractionEnabled = false
+        return marker
+    }
+
+    func updateUIView(_ view: Marker, context: Context) {}
 }
 
 private extension View {
