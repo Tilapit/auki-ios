@@ -19,14 +19,17 @@ struct ResultsView: View {
     }
 
     @State private var now = AppClock.now()
+    /// Where the sheets stand, as the system says: changing it draws nothing (`SheetStand`).
+    @State private var stand = SheetStand(rest: ResultsView.startRest, details: ResultsView.startDetailDetent)
+    /// The place the views are drawn for. It follows the sheet once that is at rest.
     @State private var rest: Rest = ResultsView.startRest
+    /// Counted up when the app itself asks a sheet to another place: the system is told by the view being drawn.
+    @State private var asked = 0
     /// Where the sheet's sections end, as it last measured them (`SheetFold`).
     @State private var ends: [SheetFold.Section: CGFloat] = [:]
     @State private var sheetShown = true
     /// True while the picked pharmacy's own sheet is up. Swiped down, the pharmacy stays picked.
     @State private var detailsShown = false
-    /// Where the pharmacy's own sheet rests: half the screen, or all of it.
-    @State private var detailDetent: PresentationDetent = ResultsView.startDetailDetent
     /// Set by a press on a card: the pharmacy's sheet then opens fully up.
     @State private var opensInFull = false
     /// The pharmacy the sheet was last opened for: it outlives the selection by the moment the sheet takes to slide away.
@@ -42,6 +45,7 @@ struct ResultsView: View {
     #endif
 
     var body: some View {
+        let _ = asked
         let listing = model.listing(at: now)
         let picked = listing.all.first { $0.id == model.selectedID }
         // On its way down the sheet still shows the pharmacy it was opened for.
@@ -78,8 +82,9 @@ struct ResultsView: View {
                         onSelect: select,
                         onOpen: open,
                         onNearest: backToNearest,
-                        onExpand: { rest = .list },
-                        onGrabber: { rest = rest == .peek ? .card : rest == .card ? .list : .card },
+                        onExpand: { go(to: .list) },
+                        onGrabber: { go(to: stand.rest == .peek ? .card : stand.rest == .card ? .list : .card) },
+                        onScroller: { stand.toTop = $0 },
                         onMeasure: { if $0 != ends { ends = $0 } }
                     )
                         .equatable()
@@ -96,11 +101,11 @@ struct ResultsView: View {
                         // Closed, the pharmacy stays picked: its marker, its route, and the results' card.
                         .sheet(isPresented: Binding(get: { detailsUp }, set: { if !$0 { detailsShown = false } })) {
                             if let shown {
-                                PharmacySheet(row: shown, now: now, onShowOnMap: { showOnMap(shown) }, onClose: { detailsShown = false }, onGrabber: { detailDetent = detailDetent == .large ? .medium : .large })
+                                PharmacySheet(row: shown, now: now, onShowOnMap: { showOnMap(shown) }, onClose: { detailsShown = false }, onGrabber: { go(details: stand.details == .large ? .medium : .large) })
                                     .equatable()
                                     // Up and covering the results: their card becomes the picked pharmacy's, unseen.
                                     .background(CameUp { cardID = model.selectedID })
-                                    .presentationDetents([.medium, .large], selection: $detailDetent)
+                                    .presentationDetents([.medium, .large], selection: Binding(get: { stand.details }, set: { stand.details = $0 }))
                                     // A finger on the content moves the sheet first: the content scrolls only once the sheet is fully up.
                                     .presentationContentInteraction(.resizes)
                                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -137,24 +142,44 @@ struct ResultsView: View {
 
     /// The sheet's place as the system's detent, and back: the heights are measured, and change
     /// with the card (a timeline that appears, a larger text size), while the place stays.
+    ///
+    /// The system sets this the moment a finger lets the sheet go, as its spring begins. Nothing
+    /// is drawn then: the views are drawn for the new place when the sheet has come to rest in it.
     private func detent(_ heights: (peek: CGFloat, card: CGFloat)) -> Binding<PresentationDetent> {
         Binding(
             get: {
-                switch rest {
+                switch stand.rest {
                 case .peek: .height(heights.peek)
                 case .card: .height(heights.card)
                 case .list: .large
                 }
             },
-            set: { rest = $0 == .large ? .list : $0 == .height(heights.peek) ? .peek : .card }
+            set: { place in
+                stand.move(to: place == .large ? .list : place == .height(heights.peek) ? .peek : .card)
+                stand.whenAtRest { rest = stand.rest }
+            }
         )
+    }
+
+    /// The app's own way of moving the results' sheet: a press, or a pharmacy opened from the list.
+    private func go(to place: Rest) {
+        guard place != stand.rest else { return }
+        stand.move(to: place)
+        stand.whenAtRest { rest = stand.rest }
+        asked += 1
+    }
+
+    private func go(details place: PresentationDetent) {
+        guard place != stand.details else { return }
+        stand.details = place
+        asked += 1
     }
 
     /// A pharmacy picked from a row, the map or the card's "Reitti": its sheet opens at half the
     /// screen, and the map moves only if the pharmacy would be hidden. The results step down from
     /// the list, so they don't stand taller than the sheet over them.
     private func select(_ row: Row) {
-        if rest == .list { rest = .card }
+        if stand.rest == .list { go(to: .card) }
         pick(row)
     }
 
@@ -171,7 +196,7 @@ struct ResultsView: View {
     /// already: what it lacks is everything else.
     private func open(_ row: Row) {
         if detailsShown, model.selectedID == row.id {
-            detailDetent = .large
+            go(details: .large)
         } else {
             opensInFull = true
             select(row)
@@ -189,7 +214,7 @@ struct ResultsView: View {
             return
         }
         #endif
-        if !detailsShown { detailDetent = opensInFull ? .large : Self.startDetailDetent }
+        if !detailsShown { stand.details = opensInFull ? .large : Self.startDetailDetent }
         opensInFull = false
         detailsShown = true
     }
@@ -206,14 +231,14 @@ struct ResultsView: View {
         model.selectedID = nil
         detailsShown = false
         cardID = nil
-        rest = .card
+        go(to: .card)
         frame(model.listing(at: now))
     }
 
     /// "Näytä kartalla" in a pharmacy's sheet: the sheet comes down to half the screen, and the map
     /// moves back to the pharmacy if it has been moved away.
     private func showOnMap(_ row: Row) {
-        detailDetent = .medium
+        go(details: .medium)
         reveal(row)
     }
 
@@ -244,6 +269,40 @@ struct ResultsView: View {
         if DebugOptions.value("detail") == "large" { return .large }
         #endif
         return .medium
+    }
+}
+
+/// Where the two sheets stand. It is kept where changing it draws nothing: the system says a
+/// sheet's new place at the moment the finger lets it go, and what is drawn for that then is
+/// drawn in the first frames of the sheet's spring, and holds them up.
+@MainActor
+final class SheetStand {
+    private(set) var rest: ResultsView.Rest
+    var details: PresentationDetent
+    /// Scrolls the results to their card, so that the sheet doesn't rest with the middle of the list in it.
+    var toTop: (() -> Void)?
+    private var waiting: Task<Void, Never>?
+
+    /// As long as the system's spring takes: 0.4 s to within half a point, measured.
+    static let settle = 0.5
+
+    init(rest: ResultsView.Rest, details: PresentationDetent) {
+        self.rest = rest
+        self.details = details
+    }
+
+    func move(to place: ResultsView.Rest) {
+        if rest == .list, place != .list { toTop?() }
+        rest = place
+    }
+
+    /// What is drawn for the new place, once the sheet stands in it. A sheet that is moved again meanwhile is waited for anew.
+    func whenAtRest(_ draw: @escaping @MainActor () -> Void) {
+        waiting?.cancel()
+        waiting = Task {
+            try? await Task.sleep(for: .seconds(Self.settle))
+            if !Task.isCancelled { draw() }
+        }
     }
 }
 

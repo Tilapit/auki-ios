@@ -120,4 +120,40 @@ final class FirstViewTouchTests: XCTestCase {
         XCTAssertLessThan(grabber.frame.minY, screen.height * 0.2, "A long pull up opens the list")
         XCTAssertLessThan(app.buttons.matching(identifier: "pharmacy-row").firstMatch.frame.maxY, screen.height * 0.6)
     }
+
+    func testTheSheetFollowsTheFingerToTheListAndComesBackFromItAtTheCard() throws {
+        let grabber = app.buttons["sheet-grabber"].firstMatch
+        let start = CGPoint(x: screen.width / 2, y: grabber.frame.midY)
+        // Pulled up with the finger to just under the top, slowly, and let go there: the list.
+        Touch.perform([Touch.line(from: start, to: CGPoint(x: start.x, y: 130), over: 0.9)])
+        settle()
+        XCTAssertLessThan(grabber.frame.minY, screen.height * 0.2, "Let go near the top, the sheet rests at the list")
+        // The list is scrolled, and then the sheet is pulled down by its grabber, not by the list.
+        app.scrollViews.firstMatch.swipeUp(velocity: .fast)
+        settle()
+        XCTAssertFalse(app.buttons["lead-card"].isHittable, "The card is scrolled out of view")
+        let top = grabber.frame
+        Touch.perform([Touch.line(from: CGPoint(x: top.midX, y: top.midY), to: CGPoint(x: top.midX, y: start.y), over: 0.9)])
+        settle(1.6)
+        XCTAssertGreaterThan(grabber.frame.minY, screen.height * 0.4, "Pulled back to where it was, it rests there")
+        XCTAssertTrue(app.buttons["lead-card"].isHittable, "And it holds its card, not the middle of the list")
+        XCTAssertGreaterThan(app.buttons["lead-card"].frame.minY, grabber.frame.minY)
+        // The others' row says how many again, not how the list is ordered.
+        XCTAssertTrue(app.buttons["others-row"].label.contains("apteekki"), app.buttons["others-row"].label)
+    }
+
+    func testASlowPullThatStopsShortGoesBackAndAFlickGoesOn() throws {
+        let grabber = app.buttons["sheet-grabber"].firstMatch
+        let rest = grabber.frame.minY
+        // Less than half the way to the list, and held still before it is let go: it comes back where it was.
+        var path = Touch.line(from: CGPoint(x: 201, y: rest + 11), to: CGPoint(x: 201, y: rest - 110), over: 0.6)
+        for _ in 1...18 { path.append((path.last!.point, path.last!.at + 1.0 / 60)) }
+        Touch.perform([path])
+        settle()
+        XCTAssertEqual(grabber.frame.minY, rest, accuracy: 2, "Let go short of half way, it comes back")
+        // A quick pull of the same length goes on to the list.
+        Touch.perform([Touch.line(from: CGPoint(x: 120, y: rest + 90), to: CGPoint(x: 120, y: rest - 60), over: 0.25)])
+        settle()
+        XCTAssertLessThan(grabber.frame.minY, screen.height * 0.2, "A flick goes on to the next place")
+    }
 }
