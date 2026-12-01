@@ -66,6 +66,8 @@ struct Texts: Sendable {
             ? pick("Ei yhtään auki \(format.time(of: instant))", "None open at \(format.time(of: instant))")
             : pick("\(count) auki \(format.time(of: instant))", "\(count) open at \(format.time(of: instant))")
     }
+    /// The same where every pharmacy nearby is closed by its hours and pharmacies take turns: the one on duty may be among them.
+    var dutyMayBeOpen: String { pick("Päivystävä voi olla auki", "Duty pharmacy may be open") }
     /// How many the list under the card holds, beside its heading in the way to it.
     func pharmacyCount(_ count: Int) -> String {
         count == 1 ? pick("1 apteekki", "1 pharmacy") : pick("\(count) apteekkia", "\(count) pharmacies")
@@ -377,6 +379,10 @@ struct Texts: Sendable {
     }
     var osm: String { pick("© OpenStreetMapin tekijät", "© OpenStreetMap contributors") }
     var privacy: String { pick("Sijaintiasi ei tallenneta.", "Your location is not saved.") }
+    /// At home the prescription's section is not shown: this brings it up, for a prescription from another country.
+    var footerPrescription: String { pick("Resepti toisesta maasta?", "A prescription from another country?") }
+    /// The last line on two, on the first window.
+    var projectLines: String { pick("Janne Lapin työhakemusprojekti.\nEi Treat Healthin palvelu.", "A job application project by Janne Lappi.\nNot affiliated with Treat Health.") }
     var project: String { pick("Janne Lapin työhakemusprojekti. Ei Treat Healthin palvelu.", "A job application project by Janne Lappi. Not affiliated with Treat Health.") }
 }
 

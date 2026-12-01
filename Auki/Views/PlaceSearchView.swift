@@ -15,104 +15,41 @@ struct PlaceSearchView: View {
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    model.closePlaceSearch()
-                } label: {
-                    HStack(spacing: 4) {
-                        Icon(.back)
-                        Text(texts.back).type(.b, 650)
-                    }
-                    .frame(minHeight: 44)
-                }
-                .disabled(busy)
-                .padding(.bottom, 20)
-
-                if let problem {
-                    LocationNote(problem: problem)
-                        .padding(.bottom, 28)
-                }
-
+        DuskScene(low: true) {
+            Button {
+                model.closePlaceSearch()
+            } label: {
+                Icon(.back, size: 24)
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, -10)
+            .accessibilityLabel(texts.back)
+            .disabled(busy)
+        } content: {
+            VStack(alignment: .leading, spacing: 18) {
                 Text(texts.searchPlace)
                     .type(.title, 700, line: 1.1, tracking: -0.02)
-                    .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.bottom, 16)
-
+                form
+                if busy {
+                    Text(texts.findingPlace)
+                        .type(.m, 650, line: 1.5)
+                        .foregroundStyle(Palette.duskSoft)
+                }
+                // The latest thing that happened is the one shown: the search's answer, else why the position didn't come.
                 if let note = texts.lookupNote(model.lookup) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(note.title)
-                                .type(.m, 650, line: 1.45)
-                                .accessibilityAddTraits(.isHeader)
-                            Text(note.body)
-                                .type(.m, line: 1.45)
-                        }
-                        .foregroundStyle(Palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("lookup-note")
-                        // A search that didn't answer: the same name again, in one press.
-                        if case .timedOut(let name) = model.lookup {
-                            Button {
-                                query = name
-                                Task { await model.searchPlace(name) }
-                            } label: {
-                                Text(texts.retry)
-                            }
-                            .buttonStyle(SecondaryButtonStyle())
-                            .accessibilityIdentifier("lookup-retry")
-                        }
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.soonTint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .padding(.bottom, 16)
+                    lookupNote(note)
+                } else if let problem, !busy {
+                    LocationNote(problem: problem)
                 }
-
-                TextField(texts.placePlaceholder, text: $query)
-                    .type(.body)
-                    .foregroundStyle(Palette.ink)
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .focused($fieldFocused)
-                    .onSubmit(submit)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 56)
-                    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(fieldFocused ? Palette.action : Palette.outline, lineWidth: 1.5))
-                    .accessibilityLabel(texts.placeLabel)
-                    .accessibilityIdentifier("place-field")
-                    .disabled(busy)
-
-                Button(action: submit) {
-                    HStack(spacing: 10) {
-                        if busy { ProgressView().tint(Palette.onAction) }
-                        Text(busy ? texts.findingPlace : texts.placeSubmit)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PrimaryButtonStyle(large: true))
-                .disabled(busy || query.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityIdentifier("place-submit")
-                .padding(.top, 12)
-
-                Text(texts.project)
-                    .type(.xs, line: 1.5)
-                    .foregroundStyle(Palette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 40)
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-            .frame(maxWidth: 520, alignment: .leading)
-            .frame(maxWidth: .infinity)
+        } actions: {
+            EmptyView()
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Palette.paper.ignoresSafeArea())
         .onChange(of: model.lookup) { _, lookup in
             // The name being looked for, or not found, stays in the field: also when it came from elsewhere than the keyboard.
             switch lookup {
@@ -131,6 +68,55 @@ struct PlaceSearchView: View {
         }
     }
 
+    private var form: some View {
+        HStack(spacing: 8) {
+            TextField("", text: $query, prompt: Text(texts.placePlaceholder).foregroundStyle(Color(rgb: 0x56657D)))
+                .type(.body)
+                .foregroundStyle(Palette.navy)
+                .tint(Color(rgb: 0x2F5CA6))
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($fieldFocused)
+                .onSubmit(submit)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 56)
+                .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityLabel(texts.placeLabel)
+                .accessibilityIdentifier("place-field")
+                .disabled(busy)
+            Button(action: submit) {
+                if busy { ProgressView().tint(.white) } else { Text(texts.placeSubmit) }
+            }
+            .buttonStyle(DuskSubmitStyle())
+            .disabled(busy)
+            .accessibilityIdentifier("place-submit")
+        }
+    }
+
+    private func lookupNote(_ note: (title: String, body: String)) -> some View {
+        DuskNote {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(note.title)
+                    .type(.m, 650, line: 1.45)
+                    .accessibilityAddTraits(.isHeader)
+                Text(note.body)
+                    .type(.m, line: 1.45)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("lookup-note")
+            // A search that didn't answer: the same name again, in one press.
+            if case .timedOut(let name) = model.lookup {
+                NoteButton(title: texts.retry) {
+                    query = name
+                    Task { await model.searchPlace(name) }
+                }
+                .accessibilityIdentifier("lookup-retry")
+            }
+        }
+    }
+
     private var busy: Bool {
         if case .finding = model.lookup { true } else { false }
     }
@@ -141,7 +127,7 @@ struct PlaceSearchView: View {
     }
 }
 
-/// Why the device's position didn't come, and what can be done about it, above the search.
+/// Why the device's position didn't come, and what can be done about it, under the search.
 private struct LocationNote: View {
     let problem: Problem
 
@@ -150,8 +136,8 @@ private struct LocationNote: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
+        DuskNote {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(texts.title(of: problem))
                     .type(.m, 650, line: 1.45)
                     .accessibilityAddTraits(.isHeader)
@@ -160,29 +146,34 @@ private struct LocationNote: View {
                         .type(.m, line: 1.45)
                 }
             }
-            .foregroundStyle(Palette.ink)
             .fixedSize(horizontal: false, vertical: true)
 
             if problem == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
-                Button {
-                    openURL(settings)
-                } label: {
-                    Text(texts.openSettings)
-                }
-                .buttonStyle(SecondaryButtonStyle())
+                NoteButton(title: texts.openSettings) { openURL(settings) }
             } else {
-                Button {
-                    Task { await model.search() }
-                } label: {
-                    Text(texts.retry)
-                }
-                .buttonStyle(SecondaryButtonStyle())
+                NoteButton(title: texts.retry) { Task { await model.search() } }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.sheet, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hair, lineWidth: 1))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("location-note")
+    }
+}
+
+/// A note's one way on: underlined words, as the web's.
+private struct NoteButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .underline()
+                .type(.m, 650)
+                .foregroundStyle(.white)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -10)
     }
 }

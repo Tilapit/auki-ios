@@ -45,6 +45,8 @@ struct ResultsSheet: View {
     /// The country picked in the banner, kept on the device; empty while none has been picked.
     @AppStorage(HomeCountry.key) private var pickedHome = ""
     @State private var counterOpen = false
+    /// The prescription's section was asked for at home, from the footer.
+    @State private var asked = false
     /// The pharmacy the medicine sheet was opened from.
     @State private var medicineFor: Row?
     /// What to bring into view, once.
@@ -69,11 +71,15 @@ struct ResultsSheet: View {
         guidance.flatMap { HomeCountry.resolve(picked: pickedHome.isEmpty ? nil : pickedHome, region: HomeCountry.deviceRegion, in: $0) }
     }
 
-    /// Not at home, where there is nothing to say, and only in a country the guidance covers.
-    private var abroad: Bool {
-        guard let guidance, let here, guidance.hereEntry(here) != nil else { return false }
-        return home != here
+    /// True in a country the guidance covers.
+    private var isCovered: Bool {
+        guard let guidance, let here else { return false }
+        return guidance.hereEntry(here) != nil
     }
+
+    /// The prescription's section: not at home, where there is nothing to say, unless it was asked
+    /// for from the footer. The device's region can be wrong at home too.
+    private var abroad: Bool { isCovered && (home != here || asked) }
 
     private var guide: Guidance.Guide? { abroad ? guidance?.guide(home: home, here: here) : nil }
 
@@ -143,6 +149,17 @@ struct ResultsSheet: View {
 
     private var footer: SheetFooter { SheetFooter(fetched: listing.fetched, onFoot: listing.onFoot) }
 
+    /// The footer's way to the prescription's section, where that is not shown by itself.
+    private var onPrescription: (() -> Void)? {
+        guard isCovered, home == here, !asked, !listing.isStale else { return nil }
+        return {
+            finger.press {
+                asked = true
+                scrollTarget = "banner"
+            }
+        }
+    }
+
     // MARK: The results
 
     private var list: [Row] { listing.isStale ? listing.rows : listing.others }
@@ -183,7 +200,7 @@ struct ResultsSheet: View {
                         }
                     }
 
-                    footer
+                    SheetFooter(fetched: listing.fetched, onFoot: listing.onFoot, onPrescription: onPrescription)
                         .padding(.top, 18)
                 }
                 .coordinateSpace(name: SheetEnds.space)
@@ -194,8 +211,10 @@ struct ResultsSheet: View {
                 if let lifted = places.lifted, !list.isEmpty {
                     // The way to the list, right under the last whole section that fits: over the later
                     // ones, which a pull up shows. It is gone as soon as the sheet leaves its card.
-                    LiftedRow(top: lifted, cardHeight: cardHeight) {
+                    LiftedRow(top: lifted, cardHeight: cardHeight) { gone in
                         othersRow {
+                            // Gone at once: under it the list is already there.
+                            gone()
                             onExpand()
                             proxy.scrollTo(Self.listTop, anchor: .top)
                         }
@@ -236,6 +255,7 @@ struct ResultsSheet: View {
         Group {
             if let guidance {
                 CountryBanner(guidance: guidance, home: home, onHome: { pickedHome = $0 }, guide: guide, startsOpen: Self.bannerStartsOpen)
+                    .id("banner")
             }
         }
     }
@@ -443,22 +463,27 @@ struct SheetGrabber: View {
 private struct LiftedRow<Content: View>: View {
     let top: CGFloat
     let cardHeight: CGFloat
-    @ViewBuilder let content: Content
+    @ViewBuilder let content: (_ gone: @escaping () -> Void) -> Content
 
     /// Pulled this far above its card, the sheet already shows what it is on its way to.
     private static var listFrom: CGFloat { 24 }
     @State private var shown = true
+    /// Pressed: not shown again before the sheet has been away from its card.
+    @State private var pressed = false
 
     var body: some View {
         ZStack(alignment: .top) {
             Color.clear
                 .allowsHitTesting(false)
-                .onGeometryChange(for: Bool.self) { $0.size.height + SheetFold.grabber < cardHeight + Self.listFrom } action: { shown = $0 }
-            if shown {
+                .onGeometryChange(for: Bool.self) { $0.size.height + SheetFold.grabber < cardHeight + Self.listFrom } action: {
+                    shown = $0
+                    if !$0 { pressed = false }
+                }
+            if shown, !pressed {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: top)
                     Palette.sheet.frame(height: 18)
-                    content.background(Palette.sheet)
+                    content { pressed = true }.background(Palette.sheet)
                     Palette.sheet
                 }
                 .transition(.opacity)
@@ -629,13 +654,13 @@ private struct EmergencyLine: View {
 
 /// Under the list and under a pharmacy's details: 112, how the distances are measured, whose data
 /// it is and from when, and whose project this is.
-struct SheetFooter: View, Equatable {
+struct SheetFooter: View {
     let fetched: Int?
     let onFoot: Bool
+    /// "Resepti toisesta maasta?", at home.
+    var onPrescription: (() -> Void)?
 
     @Environment(\.texts) private var texts
-
-    nonisolated static func == (a: SheetFooter, b: SheetFooter) -> Bool { a.fetched == b.fetched && a.onFoot == b.onFoot }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -648,6 +673,14 @@ struct SheetFooter: View, Equatable {
             }
             if let licence = URL(string: "https://www.openstreetmap.org/copyright") {
                 Link(destination: licence) { Text(texts.osm).underline().multilineTextAlignment(.leading) }
+            }
+            if let onPrescription {
+                Button(action: onPrescription) {
+                    Text(texts.footerPrescription).underline().foregroundStyle(Palette.link).multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, 2)
+                .accessibilityIdentifier("footer-prescription")
             }
             Text(texts.project)
         }

@@ -66,6 +66,10 @@ enum Palette {
     static let lit = Color(hex: 0x3DDBA0)
     static let litCore = Color(hex: 0x7FF5C9)
 
+    /// On the dusk scenes: the small print, and quiet text.
+    static let duskMuted = Color(hex: 0x9DB0CB)
+    static let duskSoft = Color(hex: 0xD6E3F4)
+
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
     }
@@ -80,5 +84,12 @@ private extension UIColor {
 private extension Color {
     init(hex: UInt32) {
         self.init(UIColor(hex: hex))
+    }
+}
+
+extension Color {
+    /// A colour as the sky gives it (`Sky`): 0xRRGGBB, the same in both themes.
+    init(rgb: UInt32) {
+        self.init(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
     }
 }

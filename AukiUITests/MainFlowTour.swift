@@ -6,7 +6,7 @@ import XCTest
 /// cuts the recording to the moments this prints (`TOUR-START`, `TOUR-END`, epoch seconds).
 ///
 /// The app is the real one, standing in Kamppi at the real time of day, against the live data
-/// host and Apple: the first window, the results, a pharmacy's sheet, and the search for a place.
+/// host and Apple: the first window, the results, a pharmacy in full, and the search for a place.
 @MainActor
 final class MainFlowTour: XCTestCase {
     private func pause(_ seconds: Double) {
@@ -34,7 +34,7 @@ final class MainFlowTour: XCTestCase {
         pause(2)
         locate.tap()
 
-        // The answer: the nearest open one, on foot, and the others in walking order.
+        // The answer: the nearest open one, on foot, with its row of buttons, and the others as one row.
         let title = app.staticTexts["results-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 30))
         pause(3.5)
@@ -44,12 +44,16 @@ final class MainFlowTour: XCTestCase {
         app.buttons["sheet-grabber"].firstMatch.tap()
         pause(1)
 
-        // A press on the card: its pharmacy in full, the status, the hours, the call and the route.
-        app.buttons["lead-card"].tap()
-        XCTAssertTrue(app.staticTexts["pharmacy-name"].waitForExistence(timeout: 5))
+        // A press on the card opens it in full where it is: the hours, the contacts, the next open one, the other map app.
+        app.buttons["lead-card"].coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap()
+        let name = app.staticTexts["pharmacy-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
         pause(3.5)
+        // The next open one takes its place, with the map and its route above it.
+        app.buttons["next-open"].tap()
+        pause(3.2)
         app.buttons["close"].tap()
-        pause(1)
+        pause(1.2)
 
         // Somewhere else, by its name.
         app.buttons["search-elsewhere"].tap()
@@ -60,7 +64,14 @@ final class MainFlowTour: XCTestCase {
         pause(0.6)
         app.buttons["place-submit"].tap()
         XCTAssertTrue(app.buttons["lead-card"].waitForExistence(timeout: 30))
-        pause(4.5)
+        pause(3.5)
+        // Abroad: what the country's pages say of a prescription from Finland, a pull up away.
+        app.buttons["sheet-grabber"].firstMatch.tap()
+        pause(1.4)
+        app.buttons["sheet-grabber"].firstMatch.tap()
+        pause(3.2)
         mark("TOUR-END")
+        // The recorder's clock may run a little ahead: what it cuts at the end is still the app.
+        pause(6)
     }
 }

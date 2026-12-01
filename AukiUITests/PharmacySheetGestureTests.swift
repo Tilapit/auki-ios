@@ -165,6 +165,8 @@ final class PharmacySheetGestureTests: XCTestCase {
         app.buttons["next-open"].tap()
         settle()
         XCTAssertNotEqual(name.label, first)
+        XCTAssertTrue(atFold(name, app), "With the map above it, as on the web: the name is at \(name.frame.minY)")
+        XCTAssertTrue(app.buttons["marker-picked"].isHittable)
         XCTAssertEqual(app.buttons.matching(identifier: "sheet-grabber").count, 1)
         XCTAssertTrue(app.buttons["marker-picked"].label.hasPrefix(name.label))
     }

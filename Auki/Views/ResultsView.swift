@@ -72,8 +72,9 @@ struct ResultsView: View {
             let inset = geometry.safeAreaInsets.bottom
             let heights = SheetFold.heights(ends: ends, screen: screen, inset: inset)
             let half = SheetFold.stopsAtHalf(card: heights.card, screen: screen, inset: inset)
-            // Nil until the details are measured, in the same moment they are drawn: the sheet stands where it did until then.
-            let fold = opened.flatMap { row in detailsEnds.flatMap { $0.id == row.id ? SheetFold.details(ends: $0.ends, screen: screen, inset: inset) : nil } }
+            // Nil until the details are measured, in the same moment they are drawn: the sheet stands where it did until
+            // then. From one pharmacy to the next, the last one's until the new one's are there.
+            let fold = opened.flatMap { _ in detailsEnds.map { SheetFold.details(ends: $0.ends, screen: screen, inset: inset) } }
             PharmacyMap(
                 listing: listing, now: now, selectedID: model.selectedID, look: look,
                 // What the sheet covers is not map to look at: framing and the map's own buttons stay above it.
@@ -93,8 +94,8 @@ struct ResultsView: View {
                     if rest == .half { rest = .card }
                 }
                 // The details are measured: the map knows how much of it they cover.
-                .onChange(of: fold) {
-                    guard fold != nil, let row = toReveal, row.id == model.selectedID else { return }
+                .onChange(of: detailsEnds?.id) {
+                    guard let row = toReveal, row.id == model.selectedID, row.id == detailsEnds?.id else { return }
                     toReveal = nil
                     reveal(row)
                 }
@@ -244,7 +245,7 @@ struct ResultsView: View {
         let another = !detailsShown || model.selectedID != row.id
         lastPickedID = row.id
         if model.selectedID != row.id { model.selectedID = row.id }
-        showDetails(row)
+        showDetails(another: another)
         if another, detailsShown {
             toReveal = row
         } else {
@@ -260,8 +261,8 @@ struct ResultsView: View {
     }
 
     /// The picked pharmacy's details take the results' place: with the map above them, or fully up
-    /// from a press on the card. Open already, they stay where they are.
-    private func showDetails(_ row: Row) {
+    /// from a press on the card. Another pharmacy's, as "Seuraava auki", come with the map above them too.
+    private func showDetails(another: Bool) {
         #if DEBUG
         // `-details closed`: the pick of `-select` is shown as it is with its details closed.
         if DebugOptions.value("details") == "closed", debugPick {
@@ -269,7 +270,7 @@ struct ResultsView: View {
             return
         }
         #endif
-        if !detailsShown || opensInFull || stand.details == .down {
+        if another || opensInFull || stand.details == .down {
             let place: DetailsRest = opensInFull ? .full : Self.startDetails
             stand.move(details: place)
             stand.cancelWaiting()
@@ -409,6 +410,16 @@ private struct ResultsBar: View {
 
     private var place: String { listing.place(searched: model.place?.name, in: texts.language) ?? texts.nearYou }
 
+    /// How many are open and at what time that was true. Where pharmacies take turns, closed doors
+    /// all around don't mean that nothing is open, and the bar doesn't say so.
+    private func line(_ searchedAt: Int) -> String {
+        if listing.isStale { return texts.updated(searchedAt) }
+        let country = (listing.lead ?? listing.firstToOpen ?? listing.rows.first)?.pharmacy.country
+        let rotates = country.flatMap { Guidance.bundled?.details?.duty.countries[$0]?.rotates } ?? false
+        if rotates, listing.dutyPlace == .lead, listing.openCount == 0, !listing.leadIsFar { return texts.dutyMayBeOpen }
+        return texts.openAt(listing.openCount, searchedAt)
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             AppMark(size: 30)
@@ -432,7 +443,7 @@ private struct ResultsBar: View {
                 .accessibilityIdentifier("search-elsewhere")
                 .disabled(model.isRefreshing)
                 if let searchedAt = model.searchedAt {
-                    Text(listing.isStale ? texts.updated(searchedAt) : texts.openAt(listing.openCount, searchedAt))
+                    Text(line(searchedAt))
                         .type(.bar, line: 1.3)
                         .foregroundStyle(Palette.meta)
                         .lineLimit(1)
