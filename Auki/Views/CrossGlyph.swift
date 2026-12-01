@@ -90,15 +90,16 @@ struct StatusLine: View {
         switch row.status {
         case .open, .open24: Palette.open
         case .soon, .uncertain: Palette.soon
-        default: Palette.meta
+        default: Palette.ink2
         }
     }
 }
 
-/// Old hours, said plainly: when the hours of a status were last checked, if that was more than
-/// a year ago, and the call that makes sure. One line under the status, in the card and in a
-/// pharmacy's sheet; never in the list's rows. No icon and no colour of its own: the cross and
-/// the status keep the signal.
+/// Old hours, said plainly, as the web's `components/HoursChecked.tsx`: when the hours of a
+/// status were last checked, if that was more than a year ago; and while the pharmacy is open,
+/// where there is a number, the call that makes sure (a call to a closed door has no one to
+/// answer it). One quiet line next to the status, in the card and in its details; never in the
+/// list's rows. No icon and no colour of its own: the cross and the status keep the signal.
 struct CheckedLine: View {
     let row: Row
     let now: Int
@@ -108,9 +109,9 @@ struct CheckedLine: View {
     var body: some View {
         if row.checkedLongAgo(at: now), let date = row.pharmacy.checkDate {
             Text(line(date))
-                .font(.subheadline)
-                .foregroundStyle(Palette.meta)
-                .tint(Palette.action)
+                .type(.s, line: 1.45)
+                .foregroundStyle(Palette.ink2)
+                .tint(Palette.link)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("checked-long-ago")
         }
@@ -118,9 +119,11 @@ struct CheckedLine: View {
 
     private func line(_ date: String) -> AttributedString {
         var text = AttributedString(texts.checked(date))
-        if let call = row.pharmacy.phone.flatMap(Handoff.call).flatMap(URL.init(string:)) {
-            var link = AttributedString(texts.checkedCall)
+        if row.status.isOpen, let call = row.pharmacy.phone.flatMap(Handoff.call).flatMap(URL.init(string:)) {
+            // The call keeps its words together: a line of its own rather than one word on each.
+            var link = AttributedString(texts.checkedCall.replacingOccurrences(of: " ", with: Format.nbsp))
             link.link = call
+            link.underlineStyle = .single
             text += AttributedString(" ") + link
         }
         return text

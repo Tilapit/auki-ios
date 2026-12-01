@@ -58,6 +58,9 @@ final class PickedPharmacyTouchTests: XCTestCase {
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 520)))
         XCTAssertTrue(name.waitForNonExistence(timeout: 5), "A pull down closes the details")
         settle()
+        // One place up from the lowest: the picked pharmacy's card.
+        app.buttons["sheet-grabber"].firstMatch.tap()
+        settle()
         let marker = app.buttons["marker-picked"]
         XCTAssertTrue(marker.exists, "Its marker keeps its ring")
         XCTAssertTrue(marker.label.hasPrefix(picked), marker.label)
@@ -89,6 +92,9 @@ final class PickedPharmacyTouchTests: XCTestCase {
         app.buttons["close"].tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         settle()
+        // Closed with its button, the list is there again, and the pharmacy stays picked too.
+        app.buttons["sheet-grabber"].firstMatch.tap()
+        settle()
         XCTAssertEqual(cardName, picked, "Closed with its button, the pharmacy stays picked too")
 
         // The card of the picked pharmacy opens it again, fully up.
@@ -110,6 +116,8 @@ final class PickedPharmacyTouchTests: XCTestCase {
         XCTAssertNotEqual(other, picked)
         app.buttons["close"].tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        settle()
+        app.buttons["sheet-grabber"].firstMatch.tap()
         settle()
         XCTAssertEqual(cardName, other)
         XCTAssertTrue(app.buttons["marker-picked"].label.hasPrefix(other))

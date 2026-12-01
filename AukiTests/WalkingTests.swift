@@ -97,7 +97,7 @@ struct WalkingListingTests {
         #expect(listing.lead?.id == "n1")
         // 20.41 and three minutes: there at 20.44, sixteen minutes before it closes.
         #expect(listing.ehditko == .timeline(arrives: at(20, 44), closes: at(21), slackMin: 16))
-        #expect(listing.nextOpen == nil)
+        #expect(listing.nextOpen?.id == "n2")
         #expect(listing.rows.allSatisfy { !$0.tooLate })
     }
 

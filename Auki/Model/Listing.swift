@@ -58,8 +58,9 @@ struct Listing: Equatable, Sendable {
     /// Ehditkö for the pharmacy that leads, when its walk is known: a timeline when it closes
     /// within the hour, a warning when the walk would end at closing time or after it.
     var ehditko: Ehditko.Answer = .none
-    /// When the walk to the one that leads ends too late: the next open one a walk still reaches
-    /// in time, among the rows, or else the farther open one.
+    /// After the one that leads: the next open one a walk still reaches in time, among the rows,
+    /// or else the farther open one. "Ei varastossa? Seuraava auki", and the way forward when the
+    /// walk to the one that leads ends too late.
     var nextOpen: Row?
 
     /// `found` in the order to show, which `Walking.ordered` gives; `walks` by pharmacy id, or
@@ -100,9 +101,7 @@ struct Listing: Equatable, Sendable {
             if let walk = nearestOpen.walk {
                 ehditko = Ehditko.answer(status: nearestOpen.status, walkMin: walk.minutes, now: now)
             }
-            if nearestOpen.tooLate {
-                nextOpen = rows.first { $0.id != nearestOpen.id && $0.status.isOpen && !$0.tooLate } ?? far
-            }
+            nextOpen = rows.first { $0.id != nearestOpen.id && $0.status.isOpen && !$0.tooLate } ?? far
         } else if let far {
             lead = far
             leadIsFar = true
@@ -116,6 +115,44 @@ struct Listing: Equatable, Sendable {
                 }
                 .min { $0.1 != $1.1 ? $0.1 < $1.1 : $0.0.meters < $1.0.meters }?
                 .0
+        }
+    }
+
+    /// Where the country's duty lookup goes in the card, in a country where pharmacies take turns
+    /// out of hours: the web's `dutyPlace`. The reason is always the state of the doors nearby,
+    /// never the clock.
+    enum DutyPlace: Equatable {
+        /// Nothing nearby is open, as far as hours can say: the lookup comes before everything else.
+        case lead
+        /// The card's own answer stays first, and the lookup is one row under it.
+        case row
+    }
+
+    var dutyPlace: DutyPlace? {
+        guard !isStale, !rows.isEmpty else { return nil }
+        guard lead != nil, !leadIsFar else { return .lead }
+        if closerClosed >= 3 { return .row }
+        guard case .tooLate = ehditko else { return nil }
+        return rows.contains { $0.status.isOpen && !$0.tooLate } ? nil : .row
+    }
+
+    /// The rows nearer than the one that leads; all of them when nothing nearby is open.
+    private var nearer: ArraySlice<Row> { rows.prefix { !$0.status.isOpen } }
+
+    /// How many of the nearer ones are closed.
+    var closerClosed: Int {
+        nearer.count { row in
+            if case .closed = row.status { true } else { false }
+        }
+    }
+
+    /// How many of the nearer ones have hours that can't be read: the one that leads is then only the nearest known to be open.
+    var closerUnknown: Int {
+        nearer.count { row in
+            switch row.status {
+            case .missing, .unparseable, .uncertain: true
+            default: false
+            }
         }
     }
 
@@ -137,6 +174,25 @@ struct Listing: Equatable, Sendable {
         return all.first { $0.id == id }
     }
 
+    /// The next open pharmacy other than this one, for "Ei varastossa?" in its details: the web's `nextFor`.
+    func nextOpen(after row: Row) -> Row? {
+        all.first { $0.id != row.id && $0.status.isOpen && !$0.tooLate }
+    }
+
+    /// The place the results are named by, in the bar over the map: the one searched for, else the
+    /// town the nearest agree on, in the app's language. Nil when there is neither: "Lähelläsi".
+    func place(searched: String?, in language: Language) -> String? {
+        searched ?? town.map { TownNames.name($0, in: language) }
+    }
+
+    /// A pharmacy's address: its street, and its town when that is not the place the results are
+    /// named by, which stands over them already (the web's `cityIfElsewhere`).
+    func address(of row: Row, searched: String?, in language: Language) -> String? {
+        let town = row.pharmacy.city.map { TownNames.name($0, in: language) }
+        let parts = [row.pharmacy.street, town == place(searched: searched, in: language) ? nil : town].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
     /// The town the results are in, as the web's `placeLabel`: the one the nearest three that name
     /// a town agree on. Nil when they name none or differ, and the bar then says "Lähelläsi".
     var town: String? {
@@ -145,9 +201,8 @@ struct Listing: Equatable, Sendable {
         return first
     }
 
-    /// The rows under the card: everything but the pharmacy the card already shows.
+    /// The rows under the card: everything but the pharmacies the card already shows.
     var others: [Row] {
-        guard let lead, !leadIsFar else { return rows }
-        return rows.filter { $0.id != lead.id }
+        rows.filter { $0.id != lead?.id && $0.id != firstToOpen?.id }
     }
 }

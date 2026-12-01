@@ -29,7 +29,7 @@ struct SheetStandTests {
     }
 
     private func stand(_ spring: Spring) -> SheetStand {
-        SheetStand(rest: .card, details: .medium, spring: { await spring.wait() })
+        SheetStand(rest: .card, details: .fold, spring: { await spring.wait() })
     }
 
     @Test func whatIsDrawnForANewPlaceWaitsForTheSheetToRest() async {
@@ -64,7 +64,7 @@ struct SheetStandTests {
     }
 
     @Test func comingDownFromTheListScrollsToTheCardAndNothingElseDoes() {
-        let stand = SheetStand(rest: .peek, details: .medium)
+        let stand = SheetStand(rest: .peek, details: .fold)
         var scrolled = 0
         stand.toTop = { scrolled += 1 }
         stand.move(to: .card)
@@ -81,5 +81,30 @@ struct SheetStandTests {
         stand.move(to: .card)
         stand.move(to: .half)
         #expect(scrolled == 2)
+    }
+
+    @Test func comingDownFromFullyUpScrollsThePharmacysDetailsToTheirTop() {
+        let stand = SheetStand(rest: .card, details: .full)
+        var scrolled = 0
+        stand.detailsToTop = { scrolled += 1 }
+        stand.move(details: .fold)
+        #expect(scrolled == 1)
+        stand.move(details: .down)
+        stand.move(details: .fold)
+        #expect(scrolled == 1)
+        #expect(stand.rest == .card, "The results' own place is as it was")
+    }
+
+    @Test func whatWaitedForASheetTheAppMovesItselfIsNotDrawn() async {
+        let spring = Spring()
+        let stand = stand(spring)
+        var drawn = 0
+        stand.move(details: .down)
+        stand.whenAtRest { drawn += 1 }
+        await until { spring.begun == 1 }
+        stand.cancelWaiting()
+        spring.end()
+        for _ in 0..<100 { await Task.yield() }
+        #expect(drawn == 0)
     }
 }

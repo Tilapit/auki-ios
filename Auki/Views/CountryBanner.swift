@@ -19,99 +19,128 @@ struct CountryBanner: View {
     var startsOpen = false
 
     @Environment(\.texts) private var texts
-    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var more: Bool?
-    @ScaledMetric(relativeTo: .headline) private var iconSize: CGFloat = 22
 
     private var isOpen: Bool { more ?? startsOpen }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "doc.text")
-                .font(.system(size: iconSize))
-                .foregroundStyle(Palette.action)
-                .accessibilityHidden(true)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 12) {
+            if !typeSize.isAccessibilitySize {
+                Icon(.document, size: 24)
+                    .foregroundStyle(Palette.link)
+                    .padding(.top, 1)
+            }
+            VStack(alignment: .leading, spacing: 0) {
                 Text(texts.bannerTitle)
-                    .font(.headline)
+                    .type(.body, 650, line: 1.5)
                     .foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
 
                 homeControl
+                    .padding(.top, 6)
 
                 if let guide {
                     answers(guide)
+                        .padding(.top, 10)
                     if let field = guide.field {
-                        Text("\(Text(texts.bannerField).fontWeight(.semibold)) \(field(texts.language))")
-                            .font(.subheadline)
-                            .foregroundStyle(Palette.ink)
+                        Text("\(Text(texts.bannerField).fontWeight(.semibold).foregroundStyle(Palette.ink)) \(field(texts.language))")
+                            .type(.s, line: 1.45)
+                            .foregroundStyle(Palette.ink2)
+                            .padding(.top, 10)
                     }
                     Text(texts.bannerPharmacist)
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.meta)
+                        .type(.s, line: 1.45)
+                        .foregroundStyle(Palette.ink2)
+                        .padding(.top, 8)
 
                     Button {
                         more = !isOpen
                     } label: {
                         HStack(spacing: 6) {
                             Text(texts.bannerMore)
-                            Image(systemName: isOpen ? "minus" : "plus").font(.footnote.weight(.bold))
+                                .type(.m, 600)
+                            Icon(isOpen ? .minus : .plus, size: 16)
                         }
-                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.link)
                         .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
                     .accessibilityIdentifier("banner-more")
 
                     if isOpen {
                         details(guide)
                     } else if let read = guide.allSources.compactMap({ guidance.sources[$0]?.checked }).max() {
                         Text(texts.sourcesRead(read))
-                            .font(.footnote)
+                            .type(.s, line: 1.5)
                             .foregroundStyle(Palette.meta)
                     }
                 } else {
                     Text(texts.bannerAsk)
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.ink)
+                        .type(.m, line: 1.45)
+                        .foregroundStyle(Palette.ink2)
+                        .padding(.top, 6)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16)
-        .background(Palette.sheet, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hair, lineWidth: 1))
+        .padding(.top, 14)
+        // A section of the card, under a rule: one surface.
+        .overlay(alignment: .top) { Rectangle().fill(Palette.hair2).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("country-banner")
     }
 
-    /// The country of the prescription: a menu of the list, in the reader's own order, and "Muu maa".
+    /// The country of the prescription: a label and the control that changes it, on one line where they fit.
     private var homeControl: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(texts.bannerHome)
-                .font(.subheadline)
-                .foregroundStyle(Palette.meta)
-            Menu {
-                Picker(texts.bannerHome, selection: Binding(get: { home ?? "" }, set: { onHome($0) })) {
-                    ForEach(guidance.homesInOrder(texts.language), id: \.code) { entry in
-                        Text(entry.name(texts.language)).tag(entry.code)
-                    }
-                    Text(texts.bannerOther).tag(guidance.other)
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(homeName)
-                        .font(.body.weight(.semibold))
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.footnote.weight(.semibold))
-                }
-                .frame(minHeight: 44)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                homeLabel
+                homeMenu
             }
-            .accessibilityLabel(texts.bannerHome)
-            .accessibilityValue(homeName)
-            .accessibilityIdentifier("banner-home")
+            VStack(alignment: .leading, spacing: 4) {
+                homeLabel
+                homeMenu
+            }
         }
+    }
+
+    private var homeLabel: some View {
+        Text(texts.bannerHome)
+            .type(.m, line: 1.5)
+            .foregroundStyle(Palette.ink2)
+            .accessibilityHidden(true)
+    }
+
+    /// A menu of the list, in the reader's own order, and "Muu maa".
+    private var homeMenu: some View {
+        Menu {
+            Picker(texts.bannerHome, selection: Binding(get: { home ?? "" }, set: { onHome($0) })) {
+                ForEach(guidance.homesInOrder(texts.language), id: \.code) { entry in
+                    Text(entry.name(texts.language)).tag(entry.code)
+                }
+                Text(texts.bannerOther).tag(guidance.other)
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Text(homeName)
+                    .type(.m, 600)
+                Icon(.chevron, size: 16)
+                    .rotationEffect(.degrees(90))
+            }
+            .foregroundStyle(Palette.ink)
+            .padding(.leading, 12)
+            .padding(.trailing, 10)
+            .frame(minHeight: 44)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: WebRadius.chip, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: WebRadius.chip, style: .continuous).strokeBorder(Palette.outline, lineWidth: 1))
+        }
+        .accessibilityLabel(texts.bannerHome)
+        .accessibilityValue(homeName)
+        .accessibilityIdentifier("banner-home")
     }
 
     private var homeName: String {
@@ -121,14 +150,14 @@ struct CountryBanner: View {
 
     /// Both answers, always: where one format does not work, the other is the way forward.
     private func answers(_ guide: Guidance.Guide) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach([(texts.bannerElectronic, guide.ePrescription), (texts.bannerPaper, guide.paper)], id: \.0) { term, answer in
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(term)
-                        .font(.subheadline.weight(.semibold))
+                        .type(.s, line: 1.45)
                         .foregroundStyle(Palette.meta)
                     Text(answer.text(texts.language))
-                        .font(.body)
+                        .type(.m, line: 1.45)
                         .foregroundStyle(Palette.ink)
                 }
                 .accessibilityElement(children: .combine)
@@ -137,7 +166,7 @@ struct CountryBanner: View {
     }
 
     private func details(_ guide: Guidance.Guide) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(guide.allNotes.enumerated()), id: \.offset) { _, note in
                 Text(note.text(texts.language))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,77 +185,31 @@ struct CountryBanner: View {
                 }
             }
             Text(texts.bannerSources)
-                .font(.subheadline.weight(.semibold))
+                .type(.s, 600, line: 1.45)
                 .foregroundStyle(Palette.ink)
-                .padding(.top, 4)
+                .padding(.top, 6)
                 .accessibilityAddTraits(.isHeader)
                 .id("banner-sources")
             ForEach(guide.allSources, id: \.self) { id in
                 if let source = guidance.sources[id] {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let url = URL(string: source.url(texts.language)) {
-                            Link(destination: url) {
-                                Text(source.label(texts.language))
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Palette.action)
-                                    .multilineTextAlignment(.leading)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        } else {
-                            Text(source.label(texts.language)).font(.subheadline.weight(.semibold))
-                        }
-                        Text(texts.pageDated(updated: source.updated, checked: source.checked))
-                            .font(.footnote)
-                            .foregroundStyle(Palette.meta)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
+                    Text(line(of: source))
+                        .foregroundStyle(Palette.meta)
+                        .tint(Palette.link)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .font(.subheadline)
-        .foregroundStyle(Palette.ink)
+        .type(.s, line: 1.45)
+        .foregroundStyle(Palette.ink2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("banner-details")
     }
-}
 
-/// "Näytä apteekissa": the row that opens the counter card, under the card of the pharmacy it is for.
-struct CounterRow: View {
-    let inLanguage: String
-    let action: () -> Void
-
-    @Environment(\.texts) private var texts
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: "rectangle.portrait.on.rectangle.portrait")
-                    .font(.title3)
-                    .foregroundStyle(Palette.action)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(texts.showAtCounter)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Palette.ink)
-                    Text(texts.counterCardIn(inLanguage))
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.meta)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Palette.meta)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.outline, lineWidth: 1.5))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(texts.showAtCounterLabel(inLanguage))
-        .accessibilityIdentifier("show-at-counter")
+    /// A source as one sentence: its name as a link, then its page's own date and the day it was read.
+    private func line(of source: Guidance.Source) -> AttributedString {
+        var name = AttributedString(source.label(texts.language))
+        name.link = URL(string: source.url(texts.language))
+        name.underlineStyle = .single
+        return name + AttributedString(". \(texts.pageDated(updated: source.updated, checked: source.checked))")
     }
 }

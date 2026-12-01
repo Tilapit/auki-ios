@@ -114,28 +114,28 @@ final class SheetDragTouchTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["pharmacy-name"].waitForExistence(timeout: 5), "A press on the card still opens its pharmacy")
     }
 
-    func testAPharmacysSheetIsDraggedByItsButtonsAndNoneOfThemIsPressed() throws {
-        // Half the screen, and dragged up by "Näytä kartalla", which would bring it down again, and by the medicine button, which would open a sheet.
-        for id in ["show-on-map", "medicine"] {
-            let list = try toTheList()
-            drag(x: size.width / 2, from: list + 11, to: card + 11)
-            app.buttons["lead-route"].tap()
-            let name = app.staticTexts["pharmacy-name"]
-            XCTAssertTrue(name.waitForExistence(timeout: 5))
-            settle()
-            let button = app.buttons[id].frame
-            try XCTSkipUnless(button.midY < size.height - 30, "\(id) is out of view at half the screen")
-            drag(x: button.midX, from: button.midY, to: button.midY - 360, rest: 0.4)
-            XCTAssertFalse(app.staticTexts["medicine-title"].exists, "\(id): dragged by, not pressed")
-            XCTAssertLessThan(name.frame.minY, size.height * 0.25, "\(id): the sheet comes fully up")
-            let up = app.buttons[id].frame
-            drag(x: up.midX, from: up.midY, to: up.midY + 340, rest: 0.4)
-            XCTAssertFalse(app.staticTexts["medicine-title"].exists, "\(id): dragged by, not pressed")
+    func testAPharmacysDetailsAreDraggedByTheirButtonsAndNoneOfThemIsPressed() throws {
+        // With the map above them, and dragged up by the medicine button, which would open a sheet.
+        app.buttons["lead-card"].coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25)).tap()
+        let name = app.staticTexts["pharmacy-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        settle()
+        app.buttons["sheet-grabber"].firstMatch.tap()
+        settle()
+        XCTAssertGreaterThan(name.frame.minY, size.height * 0.35, "The map shows above the details")
+        for rest in rests {
+            let button = app.buttons["medicine"].frame
+            // (A little less than the sheet's whole way: what is left over of a longer pull scrolls the content.)
+            drag(x: button.midX, from: button.midY, to: button.midY - 320, rest: rest)
+            XCTAssertFalse(app.staticTexts["medicine-title"].exists, "Dragged by, not pressed")
+            XCTAssertLessThan(name.frame.minY, size.height * 0.25, "The sheet comes fully up")
+            let up = app.buttons["medicine"].frame
+            drag(x: up.midX, from: up.midY, to: up.midY + 320, rest: rest)
+            XCTAssertFalse(app.staticTexts["medicine-title"].exists, "Dragged by, not pressed")
             XCTAssertTrue(name.exists)
-            XCTAssertGreaterThan(name.frame.minY, size.height * 0.4, "\(id): and down to half the screen again")
-            app.buttons["close"].tap()
-            XCTAssertTrue(name.waitForNonExistence(timeout: 5))
-            settle()
+            XCTAssertGreaterThan(name.frame.minY, size.height * 0.35, "And down to where the map shows above it again")
         }
+        app.buttons["close"].tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
     }
 }

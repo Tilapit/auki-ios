@@ -13,6 +13,14 @@ struct HandoffTests {
         #expect(items.map(\.name) == ["daddr", "dirflg"])
     }
 
+    @Test func theOtherMapAppsLinkCarriesOnlyThePharmacysPositionToo() throws {
+        let link = Handoff.googleDirections(to: LatLon(lat: 60.1706, lon: 24.93653))
+        #expect(link == "https://www.google.com/maps/dir/?api=1&destination=60.1706,24.93653&travelmode=walking")
+        #expect(Handoff.googleDirections(to: LatLon(lat: 1.5, lon: 2.5), walking: false) == "https://www.google.com/maps/dir/?api=1&destination=1.5,2.5")
+        let items = try #require(URLComponents(string: link)?.queryItems)
+        #expect(items.map(\.name) == ["api", "destination", "travelmode"])
+    }
+
     @Test func tooFarToWalkTheLinkNamesNoWayOfTravel() {
         #expect(Handoff.appleDirections(to: LatLon(lat: 1.5, lon: 2.5)).contains("dirflg=w"))
         #expect(Handoff.appleDirections(to: LatLon(lat: 1.5, lon: 2.5), walking: false) == "https://maps.apple.com/?daddr=1.5,2.5")
@@ -75,15 +83,18 @@ struct SheetTextTests {
     let en = Texts(.en)
 
     @Test func theButtonsSayWhereTheyLead() {
-        #expect(fi.appleRoute == "Reitti Apple Kartoissa")
-        #expect(en.appleRoute == "Route in Apple Maps")
+        // "Reitti", and under it where it opens; the other map app is a row.
+        #expect(fi.route == "Reitti" && fi.appleIn == "Apple Kartoissa")
+        #expect(en.route == "Route" && en.appleIn == "in Apple Maps")
+        #expect(fi.googleRoute == "Reitti Google Mapsissa")
+        #expect(en.googleRoute == "Route in Google Maps")
         #expect(fi.call == "Soita")
         #expect(fi.callLabel("Kampin apteekki") == "Soita: Kampin apteekki")
         #expect(en.callLabel("Kampin apteekki") == "Call Kampin apteekki")
-        #expect(fi.routeLabel("Kampin apteekki", walking: true) == "Kävelyreitti: Kampin apteekki")
+        #expect(fi.routeLabel("Kampin apteekki", walking: true) == "Reitti kävellen: Kampin apteekki")
         #expect(fi.routeLabel("Kampin apteekki", walking: false) == "Reitti: Kampin apteekki")
-        #expect(en.routeLabel("Kampin apteekki", walking: true) == "Walking directions to Kampin apteekki")
-        #expect(en.routeLabel("Kampin apteekki", walking: false) == "Directions to Kampin apteekki")
+        #expect(en.routeLabel("Kampin apteekki", walking: true) == "Route on foot to Kampin apteekki")
+        #expect(en.routeLabel("Kampin apteekki", walking: false) == "Route to Kampin apteekki")
     }
 
     @Test func theSourceLineSaysWhenTheHoursWereChecked() {
@@ -109,7 +120,7 @@ struct SheetTextTests {
             let lines = [
                 texts.close, texts.route, texts.routeLabel("x", walking: true), texts.routeLabel("x", walking: false), texts.call, texts.callLabel("x"), texts.showDetails,
                 texts.hours, texts.accessibility, texts.phone, texts.email, texts.website, texts.wheelchair(.yes), texts.wheelchair(.limited), texts.wheelchair(.no),
-                texts.appleRoute, texts.handOff, texts.source, texts.sourceChecked("2023-09-13"), texts.wrong, texts.fix, texts.fixLabel("x"),
+                texts.appleIn, texts.googleRoute, texts.outOfStockTitle, texts.handOff, texts.source, texts.sourceChecked("2023-09-13"), texts.wrong, texts.fix, texts.fixLabel("x"),
                 texts.daysLabel([0, 1, 2, 3, 4, 5, 6]), texts.dayHours(.closed), texts.dayHours(.allDay), texts.dayHours(.unknown),
             ]
             for line in lines {

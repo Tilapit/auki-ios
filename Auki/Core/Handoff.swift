@@ -17,6 +17,11 @@ enum Handoff {
         "https://maps.apple.com/?daddr=\(degrees(position.lat)),\(degrees(position.lon))\(walking ? "&dirflg=w" : "")"
     }
 
+    /// Directions in Google Maps to a position: the web's other map app, as a row of the details.
+    static func googleDirections(to position: LatLon, walking: Bool = true) -> String {
+        "https://www.google.com/maps/dir/?api=1&destination=\(degrees(position.lat)),\(degrees(position.lon))\(walking ? "&travelmode=walking" : "")"
+    }
+
     /// OpenStreetMap's note form with its marker on a place: anyone can say there what is
     /// wrong, without an account, and a mapper fixes it.
     static func osmNote(at position: LatLon) -> String {

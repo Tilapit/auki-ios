@@ -32,7 +32,7 @@ struct FirstView: View {
                     .padding(.bottom, 28)
 
                 Text(texts.headline)
-                    .font(.largeTitle.weight(.bold))
+                    .type(.headline, 700, line: 1.08, tracking: -0.02)
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -45,31 +45,31 @@ struct FirstView: View {
                         if busy { ProgressView().tint(Palette.onAction) }
                         Text(busyText ?? texts.locate)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle(large: true))
                 .disabled(busy)
 
                 // The other way to a result: a place's name, for when the position is not to be had or not wanted.
                 Button {
                     model.openPlaceSearch()
                 } label: {
-                    Text(texts.searchPlace).frame(maxWidth: .infinity, minHeight: 28)
+                    Text(texts.searchPlace).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(SecondaryButtonStyle(large: true))
                 .disabled(busy)
                 .accessibilityIdentifier("open-place-search")
                 .padding(.top, 10)
 
                 Text(texts.privacy)
-                    .font(.footnote)
+                    .type(.xs, line: 1.5)
                     .foregroundStyle(Palette.meta)
                     .padding(.top, 12)
 
                 Spacer(minLength: 24)
 
                 Text(texts.project)
-                    .font(.footnote)
+                    .type(.xs, line: 1.5)
                     .foregroundStyle(Palette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -101,15 +101,15 @@ struct ProblemView: View {
                 Spacer(minLength: 24)
 
                 Text(texts.title(of: problem))
-                    .font(.title.weight(.bold))
+                    .type(.xl, 700, line: 1.15, tracking: -0.01)
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
 
                 if let body = texts.body(of: problem) {
                     Text(body)
-                        .font(.body)
-                        .foregroundStyle(Palette.ink)
+                        .type(.body, line: 1.45)
+                        .foregroundStyle(Palette.ink2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 10)
                 }
@@ -119,21 +119,21 @@ struct ProblemView: View {
                         Button {
                             openURL(settings)
                         } label: {
-                            Text(texts.openSettings).frame(maxWidth: .infinity, minHeight: 28)
+                            Text(texts.openSettings).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(PrimaryButtonStyle())
                     }
                     Button {
                         Task { await model.retry() }
                     } label: {
-                        Text(texts.retry).frame(maxWidth: .infinity, minHeight: 28)
+                        Text(texts.retry).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(problem == .denied ? AnyButtonStyle(SecondaryButtonStyle()) : AnyButtonStyle(PrimaryButtonStyle()))
                     // Nothing here, or no answer for this place: another place may have one.
                     Button {
                         model.openPlaceSearch()
                     } label: {
-                        Text(model.searchedByName ? texts.searchElsewhere : texts.searchPlace).frame(maxWidth: .infinity, minHeight: 28)
+                        Text(model.searchedByName ? texts.searchElsewhere : texts.searchPlace).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(SecondaryButtonStyle())
                 }
@@ -145,7 +145,7 @@ struct ProblemView: View {
                 Spacer(minLength: 24)
 
                 Text(texts.project)
-                    .font(.footnote)
+                    .type(.xs, line: 1.5)
                     .foregroundStyle(Palette.meta)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -181,43 +181,58 @@ struct EmergencyLink: View {
     var body: some View {
         if let url = URL(string: "tel:112") {
             Link(destination: url) {
-                Label(texts.emergency, systemImage: "phone")
-                    .font(.callout.weight(.semibold))
-                    .frame(minHeight: 44)
+                HStack(spacing: 8) {
+                    Icon(.phone)
+                    Text(texts.emergency).type(.body, 650).multilineTextAlignment(.leading)
+                }
+                .frame(minHeight: 44)
             }
             .tint(Palette.action)
         }
     }
 }
 
-// MARK: Buttons: a filled one and an outlined one, twelve-point corners, no shadow
+// MARK: Buttons: a filled one and an outlined one, the web's (`components/Button.tsx`), no shadow
 
 struct PrimaryButtonStyle: ButtonStyle {
+    /// The one large button of the first window.
+    var large = false
+
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            // A label that doesn't fit on one line wraps, centred, rather than being cut off.
-            .multilineTextAlignment(.center)
+        ButtonFace(label: configuration.label, large: large)
             .foregroundStyle(Palette.onAction)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .background(Palette.action.opacity(configuration.isPressed ? 0.85 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(configuration.isPressed ? Palette.actionPressed : Palette.action, in: RoundedRectangle(cornerRadius: large ? 14 : WebRadius.button, style: .continuous))
             .opacity(isEnabled ? 1 : 0.8)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    var large = false
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .multilineTextAlignment(.center)
+        let shape = RoundedRectangle(cornerRadius: large ? 14 : WebRadius.button, style: .continuous)
+        ButtonFace(label: configuration.label, large: large)
             .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .background(Palette.sheet.opacity(configuration.isPressed ? 0.7 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.outline, lineWidth: 1.5))
+            .background(configuration.isPressed ? Palette.quiet : Palette.surface, in: shape)
+            .overlay(shape.strokeBorder(Palette.outline, lineWidth: 1.5))
+    }
+}
+
+/// A button's words and the room around them.
+private struct ButtonFace<Label: View>: View {
+    let label: Label
+    let large: Bool
+
+    var body: some View {
+        label
+            .type(large ? .large : .b, large ? 700 : 650, line: 1.2)
+            // A label that doesn't fit on one line wraps, centred, rather than being cut off.
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, large ? 28 : 16)
+            .padding(.vertical, 8)
+            .frame(minHeight: large ? 56 : 50)
     }
 }
 

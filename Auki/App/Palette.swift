@@ -3,18 +3,37 @@ import UIKit
 
 /// The colours of the web's `app/globals.css`, light and dark. One name per role, as there.
 enum Palette {
+    /// Text: the words, what stands beside them, and the quietest of the three.
     static let ink = dynamic(0x0B1B31, 0xEAF1F8)
+    static let ink2 = dynamic(0x45556E, 0xA9B8CC)
     static let meta = dynamic(0x56657D, 0x8FA2BC)
+
     static let paper = dynamic(0xF4F8FC, 0x071427)
-    static let sheet = dynamic(0xFFFFFF, 0x0B1D38)
+    /// What an outlined button and a field are filled with.
+    static let surface = dynamic(0xFFFFFF, 0x0E2342)
+    /// The sheet over the map. In the dark it is a step lighter than the map at night.
+    static let sheet = dynamic(0xFFFFFF, 0x0F2646)
+    /// An inset group inside the sheet, and the rules in it.
+    static let inset = dynamic(0xF0F4F9, 0x17335C)
+    static let insetRule = dynamic(0xDCE4EE, 0x26477A)
+    /// A quiet button's fill, and a pressed outlined one's.
+    static let quiet = dynamic(0xEEF3F8, 0x16305A)
     static let selected = dynamic(0xE3EEF6, 0x14315C)
     static let hair = dynamic(0xD5DFEA, 0x1D3A63)
+    static let hair2 = dynamic(0xE3EAF2, 0x1A3356)
     static let outline = dynamic(0xC5D1DF, 0x2E4C78)
     /// A sheet's grabber: the web's `color-mix(in srgb, var(--meta) 72%, var(--sheet))`, about 3:1 against the sheet.
-    static let grabber = dynamic(0x8590A1, 0x6A7D97)
+    static let grabber = dynamic(0x8590A1, 0x6B7F9B)
+    /// The bar that floats on the map.
+    static let float = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x0E2342, alpha: 0.94) : UIColor(hex: 0xFFFFFF, alpha: 0.95) })
+    /// A pressed card: the web's `color-mix(in srgb, var(--ink) 7%, transparent)`.
+    static let pressed = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0xEAF1F8, alpha: 0.07) : UIColor(hex: 0x0B1B31, alpha: 0.07) })
 
     static let action = dynamic(0x2F5CA6, 0x8BBAEC)
+    static let actionPressed = dynamic(0x244C8F, 0xB7D3F2)
     static let onAction = dynamic(0xFFFFFF, 0x071427)
+    /// Links, and the icons of things that can be pressed.
+    static let link = action
 
     /// Open: the text, the glyph, and the glow the glyph has in the dark.
     static let open = dynamic(0x0D6E4F, 0x6EE7B7)
