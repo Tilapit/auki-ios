@@ -2,8 +2,9 @@ import MapKit
 import SwiftUI
 
 /// The results: the map, a bar over it that says where and when, and over the map's lower part
-/// a sheet with the nearest open pharmacy's card and, after it, the others. The sheet has three
-/// places, as on the web: the card's head alone, the card with "Muut lähellä" under it, the list.
+/// a sheet with the nearest open pharmacy's card and, after it, the others. The sheet has four
+/// places: the card's head alone, the card with "Muut lähellä" under it, and the list, as on the
+/// web; and between the last two, half the screen, as in Apple's Maps.
 struct ResultsView: View {
     @Environment(SearchModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -14,6 +15,9 @@ struct ResultsView: View {
         case peek
         /// The card, with the way to the others under it. Where the results start.
         case card
+        /// Half the screen: the card and the first of the others, with the map above them. Where
+        /// the card's own place is about there, there is no such place (`SheetFold.stopsAtHalf`).
+        case half
         /// Fully up: the list.
         case list
     }
@@ -57,18 +61,26 @@ struct ResultsView: View {
                 ends: ends, screen: screen, inset: geometry.safeAreaInsets.bottom,
                 share: detailsUp || listing.picked(cardID) != nil ? SheetFold.underDetails : SheetFold.share
             )
+            let half = SheetFold.stopsAtHalf(card: heights.card, screen: screen, inset: geometry.safeAreaInsets.bottom)
             PharmacyMap(
                 listing: listing, now: now, selectedID: model.selectedID, look: look,
                 // What a sheet covers is not map to look at: framing and the map's own buttons stay above it.
                 // A pharmacy's sheet opens at half the screen, whatever place the results are at under it.
                 cover: MapCover(
-                    height: detailsUp ? screen * MapMove.detailsShare - geometry.safeAreaInsets.bottom : rest == .peek ? heights.peek : heights.card,
+                    height: detailsUp || (rest == .half && half) ? SheetFold.half(screen: screen, inset: geometry.safeAreaInsets.bottom) : rest == .peek ? heights.peek : heights.card,
                     details: detailsUp, measured: !ends.isEmpty
                 ),
                 onSelect: select,
                 onBare: closeFromMap
             )
                 .equatable()
+                // The card grew to about half the screen while the sheet stood there: it stands at its
+                // card now, and stays there when the card is smaller again.
+                .onChange(of: half) {
+                    guard !half, stand.rest == .half else { return }
+                    stand.move(to: .card)
+                    if rest == .half { rest = .card }
+                }
                 // Where the results are from, how many are open, and the ways to another place and to new results.
                 .safeAreaInset(edge: .top, spacing: 0) {
                     ResultsBar(listing: listing)
@@ -83,13 +95,14 @@ struct ResultsView: View {
                         onOpen: open,
                         onNearest: backToNearest,
                         onExpand: { go(to: .list) },
-                        onGrabber: { go(to: stand.rest == .peek ? .card : stand.rest == .card ? .list : .card) },
+                        onGrabber: { go(to: stand.rest.next(half: half)) },
                         onScroller: { stand.toTop = $0 },
                         onMeasure: { if $0 != ends { ends = $0 } }
                     )
                         .equatable()
-                        .presentationDetents([.height(heights.peek), .height(heights.card), .large], selection: detent(heights))
-                        .presentationBackgroundInteraction(.enabled(upThrough: .height(heights.card)))
+                        .presentationDetents(places(heights, half: half), selection: detent(heights, half: half))
+                        // Also at half the screen, the map above the sheet can be used.
+                        .presentationBackgroundInteraction(.enabled(upThrough: half ? .medium : .height(heights.card)))
                         // The app draws the grabber itself, so that it is seen in both themes (`SheetGrabber`).
                         .presentationDragIndicator(.hidden)
                         .presentationBackground(Palette.sheet)
@@ -145,20 +158,27 @@ struct ResultsView: View {
     ///
     /// The system sets this the moment a finger lets the sheet go, as its spring begins. Nothing
     /// is drawn then: the views are drawn for the new place when the sheet has come to rest in it.
-    private func detent(_ heights: (peek: CGFloat, card: CGFloat)) -> Binding<PresentationDetent> {
+    private func detent(_ heights: (peek: CGFloat, card: CGFloat), half: Bool) -> Binding<PresentationDetent> {
         Binding(
             get: {
                 switch stand.rest {
                 case .peek: .height(heights.peek)
                 case .card: .height(heights.card)
+                // Half the screen is no place any more, as when the card grew: the sheet stands at its card.
+                case .half: half ? .medium : .height(heights.card)
                 case .list: .large
                 }
             },
             set: { place in
-                stand.move(to: place == .large ? .list : place == .height(heights.peek) ? .peek : .card)
+                stand.move(to: place == .large ? .list : place == .medium ? .half : place == .height(heights.peek) ? .peek : .card)
                 stand.whenAtRest { rest = stand.rest }
             }
         )
+    }
+
+    private func places(_ heights: (peek: CGFloat, card: CGFloat), half: Bool) -> Set<PresentationDetent> {
+        let always: Set<PresentationDetent> = [.height(heights.peek), .height(heights.card), .large]
+        return half ? always.union([.medium]) : always
     }
 
     /// The app's own way of moving the results' sheet: a press, or a pharmacy opened from the list.
@@ -257,6 +277,7 @@ struct ResultsView: View {
         #if DEBUG
         switch DebugOptions.value("detent") {
         case "peek": return .peek
+        case "half": return .half
         case "large", "list": return .list
         default: break
         }
@@ -269,6 +290,18 @@ struct ResultsView: View {
         if DebugOptions.value("detail") == "large" { return .large }
         #endif
         return .medium
+    }
+}
+
+extension ResultsView.Rest {
+    /// Where a press on the grabber takes the sheet: one place up, and from the list down to the card.
+    func next(half: Bool) -> Self {
+        switch self {
+        case .peek: .card
+        case .card: half ? .half : .list
+        case .half: .list
+        case .list: .card
+        }
     }
 }
 

@@ -186,3 +186,18 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
 - Tried and not the cause, in the Simulator: the results drawn again four times a second during the drags (0 of 12 rounds dead); the sheet's height changed once at a moment swept from before the finger lands until after it lifts (0 of 80). Changed four times a second, it broke drags, but the measured heights did not change once in five rounds of drags.
 - Not changed: the button under a resting finger stays darkened while the sheet is dragged.
 - Status: the press decided by Janne's brief (fix it). The 10 points provisional.
+
+## 2026-12-01: The results' sheet also stops at half the screen (provisional in parts)
+- Where: `SheetFold.stopsAtHalf`, `ResultsView.Rest.half` and `next(half:)`, `detent` and `places` in `Auki/Views/ResultsView.swift`; `AukiTests/SheetFoldTests.swift`, `AukiUITests/FirstViewTouchTests.swift`
+- Why: from the card to the list there was nothing between: on an iPhone 17 in Kamppi the edge goes from 557 to 62 points, and a slow pull had to go half of that or it came back. Janne's brief: a stop at half, as Apple Maps has: the sheet rests at its card, at half, and fully up, a slow pull from the card stops at half, and the first view stays as it is.
+- Change:
+  - **Half the screen is the system's medium place**, the one a pharmacy's sheet opens at, so a pharmacy's sheet over it stands at the same height and the map doesn't move for it. On an iPhone 17 or 18 Pro the edge stands at 415 of 874. The card and the first two of the others are in view, the third cut; the map above can be used.
+  - **Only where it is a stop of its own**: at least 60 points above the card's place (the distance `SheetFold` already kept between the two lower places). With the largest text sizes the card is at 60 % of the screen, and there is none. If the card grows while the sheet stands at half, the sheet goes to its card and stays there.
+  - **The map's own buttons and its legal label stay above the sheet at half**, as above the card. At the list they keep the card's room, as before.
+  - **The list's row says how many and opens the list** at half as at the card; it is the list's heading only fully up. Down from a scrolled list to half, the card is in it.
+  - **A press on the grabber goes one place up**, now through half, and from the list down to the card. It is what was written of it; before, card to list was one press.
+  - **From the list, a pharmacy's row still brings the results down to the card.** From half they stay at half.
+- Read in the Simulator (iPhone 18 Pro, Kamppi), from the card: slow pulls of 110, 142, 200 and 300 points stop at half; quick ones of 100 points in 0.2 s, 150 in 0.25 s and 150 in 0.12 s stop at half too; 250 in 0.25 s goes to the list; 60 in 0.12 s comes back.
+- Kept as it was, because the brief names only three places and "the first view stays": the lowest place, the card's head alone.
+- Not seen on a phone.
+- Status: the stop decided by Janne's brief. Provisional: the grabber's press through half, the 60 points, and that the lowest place stays.

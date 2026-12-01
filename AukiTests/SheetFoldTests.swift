@@ -47,6 +47,32 @@ struct SheetFoldTests {
         #expect(heights.peek < heights.card)
     }
 
+    @Test func itAlsoStopsAtHalfTheScreenWhereThatIsClearlyAboveTheCard() {
+        // Kamppi, over a home indicator: the card's place is 317 of 874 points, half the screen about 463.
+        let card = SheetFold.heights(ends: home, screen: 874, inset: 34).card
+        #expect(SheetFold.stopsAtHalf(card: card, screen: 874, inset: 34))
+        // Counted as the card's height is: without the home indicator's points.
+        #expect(abs(SheetFold.half(screen: 874, inset: 34) - (874 * MapMove.detailsShare - 34)) < 0.01)
+        // A card that ends 60 points under it still leaves room for a stop of its own; one a point taller doesn't.
+        let half = SheetFold.half(screen: 874, inset: 34)
+        #expect(SheetFold.stopsAtHalf(card: half - 60, screen: 874, inset: 34))
+        #expect(!SheetFold.stopsAtHalf(card: half - 59, screen: 874, inset: 34))
+        // The largest text sizes: the card's own place is at 60 % of the screen, over the half.
+        let tall: [SheetFold.Section: CGFloat] = [.head: 300, .card: 900, .others: 990]
+        #expect(!SheetFold.stopsAtHalf(card: SheetFold.heights(ends: tall, screen: 874, inset: 34).card, screen: 874, inset: 34))
+    }
+
+    @Test func aPressOnTheGrabberGoesOnePlaceUpAndFromTheListDownToTheCard() {
+        func round(half: Bool) -> [ResultsView.Rest] {
+            var place = ResultsView.Rest.peek
+            return (0..<4).map { _ in place = place.next(half: half); return place }
+        }
+        #expect(round(half: true) == [.card, .half, .list, .card])
+        #expect(round(half: false) == [.card, .list, .card, .list])
+        // Half the screen is no place any more: up from where it was.
+        #expect(ResultsView.Rest.half.next(half: false) == .list)
+    }
+
     @Test func theBarNamesTheTownTheNearestThreeAgreeOn() {
         let listings = ListingTests()
         func found(_ towns: [String?]) -> [Found] {
