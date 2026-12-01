@@ -22,6 +22,8 @@ struct ResultsSheet: View {
     let onExpand: () -> Void
     /// The grabber pressed: one place up, or down from the list.
     let onGrabber: () -> Void
+    /// Hands out the way to scroll to the card, for when the sheet comes down from the list.
+    let onScroller: (@escaping () -> Void) -> Void
     /// Where the sheet's sections end, for the places it rests at.
     let onMeasure: ([SheetFold.Section: CGFloat]) -> Void
 
@@ -144,7 +146,7 @@ struct ResultsSheet: View {
             // The card leads again, whatever the list was scrolled to: under the sheet that covers it, or with the way back.
             .onChange(of: cardID) { proxy.scrollTo(Self.top, anchor: .top) }
             // Down from the list: the sheet rests with the card in it, not with the row the list was scrolled to.
-            .onChange(of: expanded) { if !expanded { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(Self.top, anchor: .top) } } }
+            .onAppear { onScroller { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(Self.top, anchor: .top) } } }
             .onChange(of: scrollTarget) { _, target in
                 guard let target else { return }
                 if reduceMotion {
@@ -317,6 +319,7 @@ private struct OthersRow: View {
                     .font(expanded ? .footnote : .subheadline)
                     .monospacedDigit()
                     .foregroundStyle(Palette.meta)
+                    .contentTransition(.opacity)
                 if !expanded {
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold))
@@ -332,6 +335,7 @@ private struct OthersRow: View {
         .buttonStyle(PressedRowStyle())
         // With the list in view there is nothing more to open: it is the list's heading.
         .disabled(expanded)
+        .animation(.easeOut(duration: 0.15), value: expanded)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(expanded ? .isHeader : [])
         .accessibilityIdentifier("others-row")
