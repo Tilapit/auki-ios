@@ -38,7 +38,8 @@ final class MapTouchTests: XCTestCase {
     }
 
     func testAPinchWithOneFingerOnAMarkerZoomsTheMap() throws {
-        for apart in [true, false] {
+        // Together first: zoomed in, the map above the sheet may hold no marker to begin on.
+        for apart in [false, true] {
             let before = try MapScreen.read(app)
             let marker = try XCTUnwrap(before.markersInView().first, "No marker shows above the sheet")
             // One finger in the middle of the marker's disc, the other 80 points away on the map.
