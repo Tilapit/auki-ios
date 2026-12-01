@@ -282,13 +282,16 @@ final class SheetStand {
     /// Scrolls the results to their card, so that the sheet doesn't rest with the middle of the list in it.
     var toTop: (() -> Void)?
     private var waiting: Task<Void, Never>?
+    /// The wait for the spring. A test gives its own, and says when it ends.
+    private let spring: @Sendable () async -> Void
 
     /// As long as the system's spring takes: 0.4 s to within half a point, measured.
-    static let settle = 0.5
+    nonisolated static let settle = 0.5
 
-    init(rest: ResultsView.Rest, details: PresentationDetent) {
+    init(rest: ResultsView.Rest, details: PresentationDetent, spring: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(SheetStand.settle)) }) {
         self.rest = rest
         self.details = details
+        self.spring = spring
     }
 
     func move(to place: ResultsView.Rest) {
@@ -300,7 +303,7 @@ final class SheetStand {
     func whenAtRest(_ draw: @escaping @MainActor () -> Void) {
         waiting?.cancel()
         waiting = Task {
-            try? await Task.sleep(for: .seconds(Self.settle))
+            await spring()
             if !Task.isCancelled { draw() }
         }
     }
