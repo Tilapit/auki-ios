@@ -18,65 +18,45 @@ struct RootView: View {
     }
 }
 
-/// The first window: one sentence and two ways to a result, nothing asked until one is pressed.
+/// The first window, as the web's: the sky, the street with its one lit cross, one sentence and
+/// two ways to a result. Nothing is asked until one is pressed.
 struct FirstView: View {
     @Environment(SearchModel.self) private var model
     @Environment(\.texts) private var texts
 
     var body: some View {
-        ScreenPage {
-            VStack(alignment: .leading, spacing: 0) {
-                Spacer(minLength: 24)
-
-                AppMark(size: 72)
-                    .padding(.bottom, 28)
-
-                Text(texts.headline)
-                    .type(.headline, 700, line: 1.08, tracking: -0.02)
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.bottom, 28)
-
-                Button {
-                    Task { await model.search() }
-                } label: {
-                    HStack(spacing: 10) {
-                        if busy { ProgressView().tint(Palette.onAction) }
-                        Text(busyText ?? texts.locate)
+        DuskScene {
+            Wordmark()
+        } content: {
+            Text(texts.headline)
+                .type(.headline, 700, line: 1.08, tracking: -0.02)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+        } actions: {
+            VStack(spacing: 6) {
+                if let busyText {
+                    DuskStatus(text: busyText)
+                } else {
+                    Button {
+                        Task { await model.search() }
+                    } label: {
+                        Text(texts.locate)
                     }
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(DuskButtonStyle())
                 }
-                .buttonStyle(PrimaryButtonStyle(large: true))
-                .disabled(busy)
-
                 // The other way to a result: a place's name, for when the position is not to be had or not wanted.
                 Button {
                     model.openPlaceSearch()
                 } label: {
-                    Text(texts.searchPlace).frame(maxWidth: .infinity)
+                    Text(texts.searchPlace)
                 }
-                .buttonStyle(SecondaryButtonStyle(large: true))
-                .disabled(busy)
+                .buttonStyle(DuskTextButtonStyle())
+                .disabled(busyText != nil)
                 .accessibilityIdentifier("open-place-search")
-                .padding(.top, 10)
-
-                Text(texts.privacy)
-                    .type(.xs, line: 1.5)
-                    .foregroundStyle(Palette.meta)
-                    .padding(.top, 12)
-
-                Spacer(minLength: 24)
-
-                Text(texts.project)
-                    .type(.xs, line: 1.5)
-                    .foregroundStyle(Palette.meta)
-                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(EdgeInsets(top: 20, leading: 16, bottom: 0, trailing: 16))
         }
     }
-
-    private var busy: Bool { model.phase == .locating || model.phase == .searching }
 
     private var busyText: String? {
         switch model.phase {
