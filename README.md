@@ -187,7 +187,8 @@ scripts/trace-gestures.sh before     the same gestures while xcrun xctrace recor
 
 The build is the release one, and the phone stands where it is, with the real data. What the recorder can and can't say (measured 30 Nov 2026, iPhone 15, iOS 26.6):
 - It finds the app on the phone neither by name nor by process id, so it records every process, and the hitches are read for the app alone.
-- Under it, the app's main thread twice stood still for about seven seconds in the middle of the pinches, with no work on it and none in the render server. Without the recorder the same pinches each took the same 2.3 s. So the recording says nothing reliable about pinches; the hitch metric, which runs without it, does.
+- Under it, the app's main thread twice stood still for about seven seconds in the middle of the pinches, with no work on it and none in the render server. Without the recorder the same pinches each took the same 2.3 s. So the recording says nothing reliable about pinches.
+- XCTest's hitch metric, which runs without the recorder, is no evidence either way. It has read 0 in every run logged on this phone: all eleven measurements of 30 Nov and 1 Dec 2026, of pans, pinches, sheet drags and a pharmacy opened and closed, in builds before and after each day's changes. One of the eleven was a deliberate stall, a build whose main thread stood still for 100 ms every half second, opening and closing a pharmacy. The recorder found hitches in openings and closings like those: 32 and 29 in twenty of each, in the two builds of 1 Dec. Whether the metric would show a stall of another kind was not tried.
 - The SwiftUI template records no SwiftUI updates this way, nor when the recorder launches the app itself.
 - In the Simulator the hitch metric gives nothing: the tests pass and no value is recorded (iOS 27.2, 1 Dec 2026). What was measured there instead: the frames of a screen recording, the app's CPU time, and how often each view's body runs.
 
