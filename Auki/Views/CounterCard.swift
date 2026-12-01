@@ -34,10 +34,10 @@ struct CounterCard: View {
         VStack(spacing: 0) {
             bar
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 18) {
                     if !card.reviewed {
                         Label(texts.counterUnreviewed, systemImage: "exclamationmark.triangle")
-                            .font(.subheadline.weight(.semibold))
+                            .type(.m, 650)
                             .foregroundStyle(Palette.soon)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
@@ -54,10 +54,11 @@ struct CounterCard: View {
                     }
 
                     if let format, let lines = card.lines(format) {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 12) {
                             ForEach(Array(lines.local.enumerated()), id: \.offset) { index, line in
+                                // Large enough for a stranger to read at arm's length.
                                 Text(spoken(line, card.lang))
-                                    .font(index < 2 ? .title.weight(.semibold) : .title2)
+                                    .type(index < 2 ? .counter : .counterMore, index < 2 ? 650 : 600, line: index < 2 ? 1.27 : 1.32)
                                     .foregroundStyle(Palette.ink)
                             }
                         }
@@ -66,8 +67,11 @@ struct CounterCard: View {
                         // Where the pharmacy's language is English, the lines above are the English.
                         if !card.isEnglish {
                             Text(spoken(lines.english, "en"))
-                                .font(.title3)
-                                .foregroundStyle(Palette.meta)
+                                .type(.b, line: 1.45)
+                                .foregroundStyle(Palette.ink2)
+                                .padding(.top, 14)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .overlay(alignment: .top) { Rectangle().fill(Palette.hair2).frame(height: 1) }
                                 .accessibilityIdentifier("counter-english")
                         }
 
@@ -76,14 +80,14 @@ struct CounterCard: View {
 
                     if awake {
                         Text(texts.counterAwake)
-                            .font(.footnote)
+                            .type(.s)
                             .foregroundStyle(Palette.meta)
                             .accessibilityIdentifier("counter-awake")
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 24)
-                .padding(.top, 8)
+                .padding(.horizontal, 22)
+                .padding(.top, 16)
                 .padding(.bottom, 32)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -107,42 +111,37 @@ struct CounterCard: View {
     private var bar: some View {
         HStack(alignment: .center, spacing: 12) {
             Text(texts.counterTitle)
-                .font(.headline)
-                .foregroundStyle(Palette.ink)
+                .type(.b, 650)
+                .foregroundStyle(Palette.ink2)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Palette.ink)
-                    .frame(width: 44, height: 44)
-                    .overlay(Circle().strokeBorder(Palette.outline, lineWidth: 1.5))
-            }
-            .accessibilityLabel(texts.close)
-            .accessibilityIdentifier("counter-close")
+            RoundButton(icon: .close, label: texts.close, action: onClose)
+                .accessibilityIdentifier("counter-close")
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 8)
+        .padding(EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 12))
+        .overlay(alignment: .bottom) { Rectangle().fill(Palette.hair2).frame(height: 1) }
     }
 
     /// What to ask for when the first answer is no: the pharmacist, in both languages.
     private func help(_ format: Guidance.Format) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(format == .ePrescription ? texts.counterIfNotFound : texts.counterIfRefused)
-                .font(.subheadline.weight(.semibold))
+                .type(.s, line: 1.5)
                 .foregroundStyle(Palette.meta)
             Text(spoken(card.pharmacist.local, card.lang))
-                .font(.title3.weight(.semibold))
+                .type(.counterHelp, 650, line: 1.3)
                 .foregroundStyle(Palette.ink)
             if !card.isEnglish {
                 Text(spoken(card.pharmacist.english, "en"))
-                    .font(.body)
-                    .foregroundStyle(Palette.meta)
+                    .type(.m, line: 1.5)
+                    .foregroundStyle(Palette.ink2)
             }
         }
-        .padding(16)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.hair, lineWidth: 1))
     }
 
     /// A line VoiceOver reads in its own language.

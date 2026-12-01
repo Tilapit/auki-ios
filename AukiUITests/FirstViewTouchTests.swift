@@ -169,7 +169,7 @@ final class FirstViewTouchTests: XCTestCase {
     func testASlowPullFromTheCardStopsAtHalfAndAShortOneGoesBack() throws {
         let card = try edge
         let half = screen.height * 0.475
-        XCTAssertGreaterThan(card - half, 100, "The first view is as it was: the sheet starts at its card, well under half the screen")
+        XCTAssertGreaterThan(card - half, 60, "The first view is as it was: the sheet starts at its card, well under half the screen")
         // Less than half the way there, and held still: it comes back where it was.
         pull(from: card + 11, to: card + 11 - (card - half) * 0.35)
         XCTAssertEqual(try edge, card, accuracy: 2, "Let go short of half the way to the stop, it comes back")

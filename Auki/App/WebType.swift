@@ -7,6 +7,12 @@ import UIKit
 enum WebType: Sendable {
     /// 13.6, 14, 15, 16, 17, 21, 26.5 and 33.
     case xs, s, m, b, body, l, xl, xxl
+    /// 18: the first window's button (`.lg`).
+    case large
+    /// 42 and 36: the first window's headline, and the search's.
+    case headline, title
+    /// 29 and 22, the counter card's lines, and 20, what to ask for when the answer is no.
+    case counter, counterMore, counterHelp
     /// 12.5: the second line of a main action, where it leads (`.actionSub`).
     case sub
     /// 13: the bar's second line (`.barUpdated`).
@@ -21,9 +27,15 @@ enum WebType: Sendable {
         case .m: 15
         case .b: 16
         case .body: 17
+        case .large: 18
+        case .counterHelp: 20
         case .l: 21
+        case .counterMore: 22
         case .xl: 26.5
+        case .counter: 29
         case .xxl: 33
+        case .title: 36
+        case .headline: 42
         }
     }
 
@@ -33,10 +45,11 @@ enum WebType: Sendable {
         case .sub, .bar, .xs, .s: .footnote
         case .m: .subheadline
         case .b: .callout
-        case .body: .body
-        case .l: .title3
-        case .xl: .title2
-        case .xxl: .title
+        case .body, .large: .body
+        case .l, .counterHelp: .title3
+        case .xl, .counterMore: .title2
+        case .xxl, .counter: .title
+        case .title, .headline: .largeTitle
         }
     }
 }

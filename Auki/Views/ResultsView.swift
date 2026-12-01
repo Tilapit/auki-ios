@@ -398,31 +398,32 @@ final class SheetStand {
     }
 }
 
-/// The bar over the map, as the web's: the place the results are from, with the way to another
-/// place; how many are open and at what time that was true; and "Päivitä".
+/// The bar over the map, as the web's: the app's mark; the place the results are from, with the
+/// way to another place; how many are open and at what time that was true; and "Päivitä".
 private struct ResultsBar: View {
     let listing: Listing
 
     @Environment(SearchModel.self) private var model
     @Environment(\.texts) private var texts
+    @Environment(\.colorScheme) private var colorScheme
 
-    /// A searched place's name; else the town the nearest pharmacies agree on; else "Lähelläsi".
-    private var place: String { model.place?.name ?? listing.town ?? texts.nearYou }
+    private var place: String { listing.place(searched: model.place?.name, in: texts.language) ?? texts.nearYou }
 
     var body: some View {
-        HStack(spacing: 4) {
-            VStack(alignment: .leading, spacing: 1) {
+        HStack(spacing: 10) {
+            AppMark(size: 30)
+            VStack(alignment: .leading, spacing: 0) {
                 Button {
                     model.openPlaceSearch()
                 } label: {
                     HStack(spacing: 6) {
                         Text(place)
-                            .font(.subheadline.weight(.semibold))
+                            .type(.b, 650, line: 1.2)
                             .foregroundStyle(Palette.ink)
                             .lineLimit(1)
-                        Image(systemName: "magnifyingglass")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Palette.action)
+                        // The colour of things that can be pressed: the glyph is what says the name is a button.
+                        Icon(.search, size: 18)
+                            .foregroundStyle(Palette.link)
                     }
                 }
                 .buttonStyle(.plain)
@@ -432,15 +433,13 @@ private struct ResultsBar: View {
                 .disabled(model.isRefreshing)
                 if let searchedAt = model.searchedAt {
                     Text(listing.isStale ? texts.updated(searchedAt) : texts.openAt(listing.openCount, searchedAt))
-                        .font(.footnote)
-                        .monospacedDigit()
+                        .type(.bar, line: 1.3)
                         .foregroundStyle(Palette.meta)
                         .lineLimit(1)
                         .accessibilityIdentifier("results-title")
                 }
             }
-            .padding(.leading, 16)
-            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             // The whole of the bar's left side is the way to another place, not the name's letters alone.
             .contentShape(Rectangle())
             .onTapGesture { if !model.isRefreshing { model.openPlaceSearch() } }
@@ -452,19 +451,25 @@ private struct ResultsBar: View {
                     if model.isRefreshing {
                         ProgressView()
                     } else {
-                        Image(systemName: "arrow.clockwise").font(.body.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        Icon(.refresh)
+                            .foregroundStyle(Palette.link)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                 }
-                .frame(width: 48, height: 48)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(model.place == nil ? texts.refresh : texts.refreshPlace)
             .accessibilityIdentifier("refresh")
             .disabled(model.isRefreshing)
         }
-        .background(Palette.sheet, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Palette.hair, lineWidth: 1))
-        .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .background(Palette.float, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        // The web's `--shadow-float`: two soft shadows by day, a hairline and a deeper one in the dark.
+        .overlay { if colorScheme == .dark { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Palette.hair, lineWidth: 1) } }
+        .shadow(color: colorScheme == .dark ? .black.opacity(0.35) : Palette.navy.opacity(0.1), radius: colorScheme == .dark ? 12 : 9, y: colorScheme == .dark ? 8 : 6)
+        .shadow(color: colorScheme == .dark ? .clear : Palette.navy.opacity(0.14), radius: 1, y: 1)
         .tint(Palette.action)
     }
 }

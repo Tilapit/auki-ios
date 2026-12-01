@@ -179,11 +179,17 @@ struct Listing: Equatable, Sendable {
         all.first { $0.id != row.id && $0.status.isOpen && !$0.tooLate }
     }
 
+    /// The place the results are named by, in the bar over the map: the one searched for, else the
+    /// town the nearest agree on, in the app's language. Nil when there is neither: "Lähelläsi".
+    func place(searched: String?, in language: Language) -> String? {
+        searched ?? town.map { TownNames.name($0, in: language) }
+    }
+
     /// A pharmacy's address: its street, and its town when that is not the place the results are
     /// named by, which stands over them already (the web's `cityIfElsewhere`).
-    func address(of row: Row, place: String?) -> String? {
-        let town = row.pharmacy.city == (place ?? town) ? nil : row.pharmacy.city
-        let parts = [row.pharmacy.street, town].compactMap { $0 }
+    func address(of row: Row, searched: String?, in language: Language) -> String? {
+        let town = row.pharmacy.city.map { TownNames.name($0, in: language) }
+        let parts = [row.pharmacy.street, town == place(searched: searched, in: language) ? nil : town].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 

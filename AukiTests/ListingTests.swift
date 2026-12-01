@@ -158,12 +158,12 @@ struct ListingTests {
             }
         }
         let listing = Listing(found: found(["Helsinki", "Helsinki", "Helsinki", "Espoo", nil]), now: at(0, 12))
-        #expect(listing.address(of: listing.rows[0], place: nil) == "Katu 0")
-        #expect(listing.address(of: listing.rows[3], place: nil) == "Katu 3, Espoo")
-        #expect(listing.address(of: listing.rows[4], place: nil) == "Katu 4")
+        #expect(listing.address(of: listing.rows[0], searched: nil, in: .fi) == "Katu 0")
+        #expect(listing.address(of: listing.rows[3], searched: nil, in: .fi) == "Katu 3, Espoo")
+        #expect(listing.address(of: listing.rows[4], searched: nil, in: .fi) == "Katu 4")
         // A searched place names the results: a town of another name is said.
-        #expect(listing.address(of: listing.rows[0], place: "Kamppi") == "Katu 0, Helsinki")
-        #expect(listing.address(of: listing.rows[0], place: "Helsinki") == "Katu 0")
+        #expect(listing.address(of: listing.rows[0], searched: "Kamppi", in: .fi) == "Katu 0, Helsinki")
+        #expect(listing.address(of: listing.rows[0], searched: "Helsinki", in: .fi) == "Katu 0")
     }
 
     @Test func theDutyLookupsPlaceIsDecidedByTheDoorsNearby() {
@@ -184,5 +184,28 @@ struct ListingTests {
         // Nearer ones whose hours aren't known: the one that leads is only the nearest known to be open.
         #expect(listing([nil, closed, openNow]).closerUnknown == 1)
         #expect(listing([openNow, nil]).closerUnknown == 0)
+    }
+
+    @Test func aTownHasItsNameInTheAppsLanguageAsOnTheWeb() {
+        #expect(TownNames.name("Berlin", in: .fi) == "Berliini")
+        #expect(TownNames.name("Berlin", in: .en) == "Berlin")
+        #expect(TownNames.name("Rīga", in: .fi) == "Riika")
+        #expect(TownNames.name("RIGA", in: .en) == "Riga")
+        #expect(TownNames.name("København K", in: .fi) == "Kööpenhamina")
+        #expect(TownNames.name("København SV", in: .en) == "Copenhagen")
+        #expect(TownNames.name("'s-Gravenhage", in: .en) == "The Hague")
+        #expect(TownNames.name("Λευκωσία", in: .fi) == "Nikosia")
+        #expect(TownNames.name("София", in: .en) == "Sofia")
+        // Everything else keeps its spelling.
+        #expect(TownNames.name("Helsinki", in: .en) == "Helsinki")
+        #expect(TownNames.name("Praha", in: .fi) == "Praha")
+        #expect(TownNames.name("", in: .fi) == "")
+
+        var pharmacy = pharmacy("p", street: "Rathausstraße 5", open: [(at(0, 8), at(0, 22))])
+        pharmacy.city = "Berlin"
+        let listing = Listing(found: [Found(pharmacy: pharmacy, meters: 100)], now: at(0, 12))
+        #expect(listing.place(searched: nil, in: .fi) == "Berliini")
+        #expect(listing.address(of: listing.rows[0], searched: nil, in: .fi) == "Rathausstraße 5")
+        #expect(listing.address(of: listing.rows[0], searched: "Mitte", in: .fi) == "Rathausstraße 5, Berliini")
     }
 }

@@ -20,9 +20,11 @@ struct PlaceSearchView: View {
                 Button {
                     model.closePlaceSearch()
                 } label: {
-                    Label(texts.back, systemImage: "chevron.backward")
-                        .font(.body.weight(.semibold))
-                        .frame(minHeight: 44)
+                    HStack(spacing: 4) {
+                        Icon(.back)
+                        Text(texts.back).type(.b, 650)
+                    }
+                    .frame(minHeight: 44)
                 }
                 .disabled(busy)
                 .padding(.bottom, 20)
@@ -33,7 +35,7 @@ struct PlaceSearchView: View {
                 }
 
                 Text(texts.searchPlace)
-                    .font(.title.weight(.bold))
+                    .type(.title, 700, line: 1.1, tracking: -0.02)
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -43,10 +45,10 @@ struct PlaceSearchView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(note.title)
-                                .font(.headline)
+                                .type(.m, 650, line: 1.45)
                                 .accessibilityAddTraits(.isHeader)
                             Text(note.body)
-                                .font(.subheadline)
+                                .type(.m, line: 1.45)
                         }
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -58,7 +60,7 @@ struct PlaceSearchView: View {
                                 query = name
                                 Task { await model.searchPlace(name) }
                             } label: {
-                                Text(texts.retry).frame(minHeight: 22)
+                                Text(texts.retry)
                             }
                             .buttonStyle(SecondaryButtonStyle())
                             .accessibilityIdentifier("lookup-retry")
@@ -66,12 +68,12 @@ struct PlaceSearchView: View {
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.soonTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(Palette.soonTint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .padding(.bottom, 16)
                 }
 
                 TextField(texts.placePlaceholder, text: $query)
-                    .font(.body)
+                    .type(.body)
                     .foregroundStyle(Palette.ink)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
@@ -79,9 +81,9 @@ struct PlaceSearchView: View {
                     .focused($fieldFocused)
                     .onSubmit(submit)
                     .padding(.horizontal, 16)
-                    .frame(minHeight: 52)
-                    .background(Palette.sheet, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(fieldFocused ? Palette.action : Palette.outline, lineWidth: 1.5))
+                    .frame(minHeight: 56)
+                    .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(fieldFocused ? Palette.action : Palette.outline, lineWidth: 1.5))
                     .accessibilityLabel(texts.placeLabel)
                     .accessibilityIdentifier("place-field")
                     .disabled(busy)
@@ -91,15 +93,15 @@ struct PlaceSearchView: View {
                         if busy { ProgressView().tint(Palette.onAction) }
                         Text(busy ? texts.findingPlace : texts.placeSubmit)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle(large: true))
                 .disabled(busy || query.trimmingCharacters(in: .whitespaces).isEmpty)
                 .accessibilityIdentifier("place-submit")
                 .padding(.top, 12)
 
                 Text(texts.project)
-                    .font(.footnote)
+                    .type(.xs, line: 1.5)
                     .foregroundStyle(Palette.meta)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 40)
@@ -151,11 +153,11 @@ private struct LocationNote: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(texts.title(of: problem))
-                    .font(.headline)
+                    .type(.m, 650, line: 1.45)
                     .accessibilityAddTraits(.isHeader)
                 if let body = texts.body(of: problem) {
                     Text(body)
-                        .font(.subheadline)
+                        .type(.m, line: 1.45)
                 }
             }
             .foregroundStyle(Palette.ink)
@@ -165,14 +167,14 @@ private struct LocationNote: View {
                 Button {
                     openURL(settings)
                 } label: {
-                    Text(texts.openSettings).frame(minHeight: 22)
+                    Text(texts.openSettings)
                 }
                 .buttonStyle(SecondaryButtonStyle())
             } else {
                 Button {
                     Task { await model.search() }
                 } label: {
-                    Text(texts.retry).frame(minHeight: 22)
+                    Text(texts.retry)
                 }
                 .buttonStyle(SecondaryButtonStyle())
             }

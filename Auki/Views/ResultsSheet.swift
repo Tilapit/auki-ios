@@ -81,7 +81,7 @@ struct ResultsSheet: View {
     }
 
     /// The place the results are named by in the bar: an address says its town only when it is another.
-    private func address(_ row: Row) -> String? { listing.address(of: row, place: model.place?.name) }
+    private func address(_ row: Row) -> String? { listing.address(of: row, searched: model.place?.name, in: texts.language) }
 
     private func provider(_ row: Row) -> Details.Medicine.Provider? { details?.provider(for: row.pharmacy.country) }
 
@@ -165,8 +165,9 @@ struct ResultsSheet: View {
                     .ends(.lead)
 
                     if !list.isEmpty {
+                        // (The room over it is not padding of its own: what VoiceOver frames is the row.)
+                        Color.clear.frame(height: 18)
                         othersRow()
-                            .padding(.top, 18)
                             .ends(.others)
                             .id(Self.listTop)
                             // One of the two is the way to the list at a time.
@@ -195,7 +196,6 @@ struct ResultsSheet: View {
                             onExpand()
                             proxy.scrollTo(Self.listTop, anchor: .top)
                         }
-                        .padding(.top, 18)
                     }
                 }
             }
@@ -445,16 +445,22 @@ private struct LiftedRow<Content: View>: View {
     @State private var shown = true
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(Palette.sheet)
-            .padding(.top, top)
-            .opacity(shown ? 1 : 0)
-            .animation(.easeOut(duration: 0.16), value: shown)
-            .allowsHitTesting(shown)
-            .accessibilityHidden(!shown)
-            .onGeometryChange(for: Bool.self) { $0.size.height + SheetFold.grabber < cardHeight + Self.listFrom } action: { shown = $0 }
-            .ignoresSafeArea(edges: .bottom)
+        ZStack(alignment: .top) {
+            Color.clear
+                .allowsHitTesting(false)
+                .onGeometryChange(for: Bool.self) { $0.size.height + SheetFold.grabber < cardHeight + Self.listFrom } action: { shown = $0 }
+            if shown {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: top)
+                    Palette.sheet.frame(height: 18)
+                    content.background(Palette.sheet)
+                    Palette.sheet
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.16), value: shown)
+        .ignoresSafeArea(edges: .bottom)
     }
 }
 

@@ -19,7 +19,6 @@ struct MedicineSheet: View {
 
     @Environment(\.texts) private var texts
     @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var name = ""
     @FocusState private var fieldFocused: Bool
     /// The finger on the sheet: one that has dragged it presses nothing in it.
@@ -29,126 +28,117 @@ struct MedicineSheet: View {
     private var service: Details.Medicine.ServiceTexts { provider.texts }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .top, spacing: 8) {
-                    Text(medicine.texts.title(language))
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(Palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("medicine-title")
-                    Spacer(minLength: 0)
-                    Button { finger.press(onClose) } label: {
-                        Image(systemName: "xmark")
-                            .font(.footnote.weight(.bold))
-                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                            .foregroundStyle(Palette.ink)
-                            .frame(width: 32, height: 32)
-                            .background(Palette.selected, in: Circle())
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(texts.close)
-                    .accessibilityIdentifier("medicine-close")
-                    .padding(.top, -6)
-                    .padding(.trailing, -6)
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(service.intro(language))
-                        .font(.body)
-                        .foregroundStyle(Palette.ink)
-                    // What to know of the service before leaving: who is missing from it, and what may stand in the way.
-                    if let limits {
-                        Text(limits)
-                            .font(.subheadline)
-                            .foregroundStyle(Palette.meta)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-
-                if provider.takesMedicine {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(medicine.texts.label(language))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Palette.ink)
-                        TextField("", text: $name)
-                            .font(.body)
-                            .foregroundStyle(Palette.ink)
-                            // What is typed is what the service gets: not corrected, not capitalised, not offered again.
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .submitLabel(.go)
-                            .focused($fieldFocused)
-                            .onSubmit(open)
-                            .onChange(of: name) { _, typed in
-                                if typed.utf16.count > medicine.maxLength { name = String(decoding: Array(typed.utf16.prefix(medicine.maxLength)), as: UTF16.self) }
-                            }
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 52)
-                            .background(Palette.sheet, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(fieldFocused ? Palette.action : Palette.outline, lineWidth: 1.5))
-                            .accessibilityLabel(medicine.texts.label(language))
-                            .accessibilityIdentifier("medicine-field")
-                        if let hint = service.hint {
-                            Text(hint(language))
-                                .font(.footnote)
-                                .foregroundStyle(Palette.meta)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-
-                Button { finger.press(open) } label: {
-                    HStack(spacing: 10) {
-                        Text(service.open(language))
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: 8)
-                        // Leaves the app.
-                        Image(systemName: "arrow.up.forward.square")
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityIdentifier("medicine-open")
-
-                // Where the link lands is not yet the answer: the steps from there to this pharmacy's stock, in the site's own words.
-                if let steps = service.steps {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(steps.lead(language))
-                        ForEach(Array(stepLines(steps).enumerated()), id: \.offset) { index, line in
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("\(index + 1).").monospacedDigit()
-                                Text(line)
-                            }
-                        }
-                    }
-                    .font(.subheadline)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text(medicine.texts.title(language))
+                    .type(.body, 650, line: 1.25)
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("medicine-steps")
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(provider.takesMedicine ? medicine.texts.sent(language).filling(["site": service.site(language)]) : medicine.texts.nothingSent(language))
-                        .accessibilityIdentifier("medicine-sent")
-                    Text(confirm)
-                        .tint(Palette.action)
-                }
-                .font(.footnote)
-                .foregroundStyle(Palette.meta)
-                .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("medicine-title")
+                RoundButton(icon: .close, label: texts.close) { finger.press(onClose) }
+                    .accessibilityIdentifier("medicine-close")
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 22)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(EdgeInsets(top: 12, leading: 20, bottom: 10, trailing: 12))
+            .overlay(alignment: .bottom) { Rectangle().fill(Palette.hair2).frame(height: 1) }
+            ScrollView { parts }
+                .scrollDismissesKeyboard(.interactively)
         }
-        .scrollDismissesKeyboard(.interactively)
         .follows(finger)
         .tint(Palette.action)
+    }
+
+    private var parts: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(service.intro(language))
+                    .type(.b, line: 1.45)
+                    .foregroundStyle(Palette.ink)
+                // What to know of the service before leaving: who is missing from it, and what may stand in the way.
+                if let limits {
+                    Text(limits)
+                        .type(.m, line: 1.45)
+                        .foregroundStyle(Palette.ink2)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            if provider.takesMedicine {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(medicine.texts.label(language))
+                        .type(.m, 650, line: 1.5)
+                        .foregroundStyle(Palette.ink2)
+                    TextField("", text: $name)
+                        .type(.body)
+                        .foregroundStyle(Palette.ink)
+                        // What is typed is what the service gets: not corrected, not capitalised, not offered again.
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.go)
+                        .focused($fieldFocused)
+                        .onSubmit(open)
+                        .onChange(of: name) { _, typed in
+                            if typed.utf16.count > medicine.maxLength { name = String(decoding: Array(typed.utf16.prefix(medicine.maxLength)), as: UTF16.self) }
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 52)
+                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: WebRadius.button, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: WebRadius.button, style: .continuous).strokeBorder(fieldFocused ? Palette.action : Palette.outline, lineWidth: 1.5))
+                        .accessibilityLabel(medicine.texts.label(language))
+                        .accessibilityIdentifier("medicine-field")
+                    if let hint = service.hint {
+                        Text(hint(language))
+                            .type(.s, line: 1.45)
+                            .foregroundStyle(Palette.meta)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            Button { finger.press(open) } label: {
+                HStack(spacing: 10) {
+                    Text(service.open(language))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // Leaves the app.
+                    Icon(.external, size: 18)
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("medicine-open")
+
+            // Where the link lands is not yet the answer: the steps from there to this pharmacy's stock, in the site's own words.
+            if let steps = service.steps {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(steps.lead(language))
+                    ForEach(Array(stepLines(steps).enumerated()), id: \.offset) { index, line in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(index + 1).")
+                                .monospacedDigit()
+                                .foregroundStyle(Palette.meta)
+                            Text(line)
+                        }
+                    }
+                }
+                .type(.m, line: 1.45)
+                .foregroundStyle(Palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("medicine-steps")
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(provider.takesMedicine ? medicine.texts.sent(language).filling(["site": service.site(language)]) : medicine.texts.nothingSent(language))
+                    .accessibilityIdentifier("medicine-sent")
+                Text(confirm)
+                    .tint(Palette.link)
+            }
+            .type(.s, line: 1.45)
+            .foregroundStyle(Palette.meta)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(EdgeInsets(top: 18, leading: 20, bottom: 28, trailing: 20))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The coverage, when not every pharmacy of the country reports to the service, and the service's own note.

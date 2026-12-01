@@ -190,7 +190,8 @@ final class PharmacySheetGestureTests: XCTestCase {
 
         // Up: the sheet comes up whole. Had its content scrolled in place, the name would
         // have left by the sheet's upper edge and the marker would still show above it.
-        drag(name, by: -360)
+        // (By a little less than the sheet's whole way: what is left over of a longer pull scrolls the content.)
+        drag(name, by: -330)
         XCTAssertLessThan(name.frame.minY, screen(app).height * 0.25, "The sheet is fully up")
         XCTAssertTrue(name.isHittable, "Its content is where it was in it: the name is the first line")
         XCTAssertFalse(app.buttons["marker-picked"].isHittable, "Fully up, the sheet covers the map")
@@ -300,7 +301,8 @@ final class PharmacySheetGestureTests: XCTestCase {
         let name = try pressLeadMarker(app)
         let opened = try MapScreen.read(app)
         let marker = try XCTUnwrap(before.markers.first { $0.key == opened.picked }?.value, "The nearest pharmacy's marker is in the first view")
-        if marker.midY < opened.sheetTop - 52 {
+        // Well above the details' edge, with room for the marker's name under it.
+        if marker.midY < opened.sheetTop - 80 {
             assertSameMap(before, opened, "It shows above its details: the map stands still")
         } else {
             XCTAssertLessThan(try XCTUnwrap(opened.markers[opened.picked ?? ""]).midY, opened.sheetTop - 20, "It stands above its details")
