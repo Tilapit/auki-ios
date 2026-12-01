@@ -143,8 +143,10 @@ struct ListingTests {
         #expect(listing.nextOpen(after: listing.rows[2])?.id == "n1")
         // The row's second line, as the web's: the name, how far, and the status in the middle of a sentence.
         let fi = Texts(.fi)
-        #expect(fi.nextDetails(listing.rows[2], now: at(0, 12)) == "Toinen, 300\u{00A0}m, auki klo\u{00A0}21 asti")
-        #expect(Texts(.en).nextDetails(listing.rows[2], now: at(0, 12)) == "Toinen, 300\u{00A0}m, open until 21:00")
+        #expect(fi.nextDetails(listing.rows[2], now: at(0, 12), deviceZone: "Europe/Helsinki") == "Toinen, 300\u{00A0}m, auki klo\u{00A0}21 asti")
+        #expect(Texts(.en).nextDetails(listing.rows[2], now: at(0, 12), deviceZone: "Europe/Helsinki") == "Toinen, 300\u{00A0}m, open until 21:00")
+        // On another clock than the pharmacy's, its times are said to be its own.
+        #expect(fi.nextDetails(listing.rows[2], now: at(0, 12), deviceZone: "UTC") == "Toinen, 300\u{00A0}m, auki klo\u{00A0}21 asti paikallista aikaa")
         // One alone has no next.
         #expect(Listing(found: [found[0]], now: at(0, 12)).nextOpen == nil)
     }
