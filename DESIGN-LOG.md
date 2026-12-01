@@ -221,3 +221,16 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
 - Not the web's, and kept: a picked pharmacy stays picked ("Valitsemasi apteekki", Janne's brief of 30 Nov), with the way back as the first row of its card; the stop at half; the lowest place is the card's head, not the web's row with one button.
 - Not done: the web's card for unknown hours and its fold of closed pharmacies ("Kiinni nyt"), which are rules of the list and not of the look; the reports and their filters (no server); the language switch (iOS has its own, in Settings); ten rows or twenty (open since 28 Nov).
 - Status: the brief's four points decided. Provisional: "Reitti" from the card, the first view's rule, what a pull down and a tap on the map leave behind.
+
+## 2026-12-01: The first window and the place search on the web's sky; the footer's way to the prescription's section (provisional)
+- Where: `Auki/Core/Sky.swift`, `Auki/Views/DuskScene.swift`, `Skyline.swift`, `FirstView` in `RootView.swift`, `PlaceSearchView.swift`, `SheetFooter`; `AukiTests/SkyTests.swift`
+- Why: Janne's brief of 1 Dec, "everything else follows the web's structure, order, wording and look". The four points are about the results; the first window was the place where the two were farthest apart, a plain page beside the web's sky and street.
+- Change:
+  - **The sky is the web's** (`lib/sky.ts`): it follows the sun over the device's time zone, asks for no position and fetches nothing. The drawing is `components/Skyline.tsx`, generated from that file point for point. The same in both themes, with the wordmark, the headline of 42 points, one white button and its quiet companion on the street.
+  - **Read against the web:** seven instants in five time zones, a zone the table doesn't have among them, give the same colours to the last digit, the same sun and the same lit windows as the web's own `computeSky`. White text on the three upper stops keeps 4.5:1 every ten minutes of a midsummer and a midwinter day.
+  - **The place search stands on the same sky**, with the lower skyline: the field and "Hae" side by side, and the note under them (the location's problem, a name not found, a search that didn't answer) instead of above.
+  - **At home the footer offers "Resepti toisesta maasta?"**, which brings up the prescription's section in the card, as the web's footer does.
+  - "Sijaintiasi ei tallenneta." is in the results' footer, as on the web; it stood on the first window too.
+- Found on the way: a preferred colour scheme on the first window stays with the window, so the results' sheet came up dark over a light map. The window is now dark only while a dusk scene is in it.
+- Not the web's: the language switch at the top right (iOS has its own, in Settings). The page for a failed search keeps its own form, in the web's type.
+- Status: provisional, waiting for Janne: a main view in a new look, that the brief's four points don't name.
