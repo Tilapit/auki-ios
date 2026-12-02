@@ -234,3 +234,18 @@ The design decisions made while building the iOS app, from 28 Nov 2026 on, when 
 - Found on the way: a preferred colour scheme on the first window stays with the window, so the results' sheet came up dark over a light map. The window is now dark only while a dusk scene is in it.
 - Not the web's: the language switch at the top right (iOS has its own, in Settings). The page for a failed search keeps its own form, in the web's type.
 - Status: provisional, waiting for Janne: a main view in a new look, that the brief's four points don't name.
+
+## 2026-12-02: Swedish, with the web's wording
+- Where: `Auki/Text/Texts.swift`, `Format.swift`, `Auki/Core/Guidance.swift` (`Text`), `TownNames.swift`, `Info.plist`, `Auki/Resources/InfoPlist.xcstrings`, the project's languages; `Shared/` from the web's `swedish` branch; `AukiTests/SwedishTests.swift`
+- Why: Janne's brief of 2 Dec 2026: Treat's job ad asks for Finnish, Swedish and English. The web got `/sv` the same day (its DESIGN-LOG, 2 Dec 2026), and this app follows with the same words.
+- Change:
+  - **Every text has a Swedish line**, between the Finnish and the English. Where the web has the same line, it is the web's `lib/i18n/sv.ts` letter for letter. The prescription guidance, the duty lookup, the stock services and the doctor's email line come from `Shared/guidance.json`, which now has Swedish for every text, so the app writes none of those.
+  - **The phone's language picks it.** iOS chooses among the app's three by the phone's list of languages, and the app reads the answer as before. No switch in the app: Settings has it.
+  - **Times and numbers as on the web**: "kl. 20.45", "kl. 21", "1,1 km", "13.9.2023", a day without a full stop of its own ("22.11"), "juni 2024".
+  - **Towns**: the table is the web's `lib/exonyms.ts` again, line for line, with its Swedish names: "Helsingfors", "Åbo", "Köpenhamn". Apple's map writes its own labels in the phone's language.
+  - **The system's location question** has a Swedish text: "För att visa apoteken närmast dig. Appen skickar inte din position till sin server och sparar den inte."
+- Lines that are this app's own, with no line on the web to follow (a draft like the rest): "Apoteket du valde", "Tillbaka till närmaste öppna", "Tillbaka till det som öppnar först", "Gångrutt: …", "Uppdatera resultaten", "Sökningen svarade inte i tid", "Anslutningen kan vara långsam. Försök igen.", "Positionen är blockerad för den här appen", "Du kan tillåta den i Inställningar.", "Öppna Inställningar", "Din position sparas inte.", and the location question above.
+- The counter card stays in the pharmacy's language with English under it, whatever the app's.
+- **A draft, as on the web**: no native speaker has read the Swedish. When Janne changes a line on the web, `scripts/refresh-shared.sh` brings the shared texts, and the same line is changed in `Texts.swift` by hand.
+- Not done: the touch tests run in Finnish as before; the README's video and screenshots are Finnish.
+- Status: built, the wording provisional until Janne has read it on the web's pull request
