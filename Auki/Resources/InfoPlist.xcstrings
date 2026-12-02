@@ -16,6 +16,12 @@
             "state" : "translated",
             "value" : "Lähimpien apteekkien näyttämiseen. Sovellus ei lähetä sijaintiasi palvelimelleen eikä tallenna sitä."
           }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "För att visa apoteken närmast dig. Appen skickar inte din position till sin server och sparar den inte."
+          }
         }
       }
     }

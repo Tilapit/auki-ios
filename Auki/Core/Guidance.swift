@@ -16,9 +16,16 @@ import Foundation
 struct Guidance: Decodable, Sendable {
     struct Text: Codable, Equatable, Hashable, Sendable {
         var fi: String
+        var sv: String
         var en: String
 
-        func callAsFunction(_ language: Language) -> String { language == .fi ? fi : en }
+        func callAsFunction(_ language: Language) -> String {
+            switch language {
+            case .fi: fi
+            case .sv: sv
+            case .en: en
+            }
+        }
     }
 
     struct Home: Decodable, Sendable {

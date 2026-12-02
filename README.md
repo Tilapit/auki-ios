@@ -48,7 +48,7 @@ Nothing in it is staged: real data, Apple's walking times, the real clock.
   - Two answers in one sentence each, the electronic and the paper prescription, as the official pages say them. Under them, the research trip's line for that country, with prescriptions from Finland, and behind "Lisätiedot ja lähteet" the conditions and every source with its date.
   - **"Näytä apteekissa"** opens the card to show at the counter. It fills the screen, in the pharmacy's language with English under it, and is light also in dark mode. It keeps the screen on while it is open, and says on its face when no native speaker has reviewed the translation ("Käännös tarkistamatta").
   - Every sentence of it is the web's: the app reads `Shared/guidance.json`, which the web writes from its country data.
-- Finnish first, then English, as the phone's language says.
+- Finnish, Swedish and English, as the phone's language says: iOS picks the first of the phone's languages the app has, and Settings has the app's own language choice. The Swedish is the web's, word for word where the web has the line, and like the web's a draft until Janne has read it.
 
 Not here yet: see "What is still left out" below.
 
@@ -57,7 +57,7 @@ Not here yet: see "What is still left out" below.
 ```
 Auki.xcodeproj            one app target, two test targets, a shared scheme for each ("Auki", "AukiUITests")
 Brand.xcconfig            the product's name and the app's identifier, in one place
-Info.plist                the app's two languages; the rest of its Info.plist comes from build settings
+Info.plist                the app's three languages; the rest of its Info.plist comes from build settings
 Auki/
   App/                    the entry, the web's tokens (Palette, WebType), the clock, the few numbers
   Core/                   the tile contract and the time logic, pure:
@@ -69,12 +69,12 @@ Auki/
   Data/                   TileStore (the data host), Locator (the device's position, once),
                           AppleWalking (the walking times, from Apple), PlaceFinder (a place by its name)
   Model/                  SearchModel (the one flow), Listing (what leads at a given moment)
-  Text/                   Texts (every string, Finnish and English side by side), Format
+  Text/                   Texts (every string, Finnish, Swedish and English side by side), Format
   Views/                  the first window and the place search on the sky (DuskScene, Skyline), the results (map and
                           sheet), the one card (PharmacyCard) and its details (PharmacyDetails), the row of buttons and
                           the groups of rows (Actions), the medicine sheet, the problem view, the prescription banner
                           (CountryBanner), the counter card
-  Resources/              the app's icon, the web's icons as vectors, the accent colour, the location question in English
+  Resources/              the app's icon, the web's icons as vectors, the accent colour, the location question in Swedish and English
 AukiTests/                the tests
 AukiUITests/              a finger on the map, a pharmacy's details, the place search and the counter card, in the Simulator:
                           a scheme of its own, run on demand; and the gestures for measuring on a real iPhone
@@ -124,9 +124,9 @@ Another simulator works as well: `xcrun simctl list devices available` lists the
 - **The shared vectors.** The project copies `Shared/vectors/*.json` into the test bundle as they are, so both apps are checked against the same bytes: `zone.json`, `tiles.json`, `status.json`, `search.json`, `tile-file.json`, `ehditko.json`, `week.json`, `guidance.json`, `medicine.json`. Distances to within 0.5 %, everything else exactly.
 - **The prescription guidance, the same in both apps.** For 160 pairs of countries, the web's own answer (`guideFor`) is in `vectors/guidance.json`, and the app's answer from `Shared/guidance.json` in its bundle must equal it: both sentences in both languages, their statuses, notes and sources, the research trip's line, and the counter card's lines word for word. Nothing at home, outside the coverage or without a home country; a country the list doesn't have answers as one outside it. The device's region is the home country until one is picked; a region that is no country is none.
 - **A pharmacy's details by its country, the same in both apps.** `vectors/medicine.json` has the web's own answers for fifteen typed names (umlauts, a slash, `&=?#%`, control characters, a no-break space, an emoji, a name over 80 characters, an empty one): the name as it goes into a link, and the address each of the five services opens for it. The app's must equal each, and every address is on the service's own host. A service that takes no name has none in its link; a country without a service offers nothing. The duty lookup shows only where pharmacies take turns and the pharmacy is not open. The doctor's email line shows only abroad, in the eight countries, with an address a link can carry: the web's own cases.
-- **The week in a pharmacy's details**, as it is printed in both languages: "Ma–pe 8.00–21.00", "To, su suljettu", "Every day open 24 hours". Each expected line is the one the web's own test expects for the same hours.
+- **The week in a pharmacy's details**, as it is printed in Finnish and English: "Ma–pe 8.00–21.00", "To, su suljettu", "Every day open 24 hours". Each expected line is the one the web's own test expects for the same hours.
 - **The links of the card**, with the web's own cases: the route link carries the pharmacy's position and nothing else, in Apple's map app and in Google's, a call dials the number without its spaces, an email link carries one address and nothing more, and what is not a web address is not shown as one.
-- **The texts and the formats**, in both languages: "klo 21", "klo 20.45", "1,1 km", the non-breaking spaces, "midnight". The distances are compared with what the web's `lib/format.ts` prints for the same metres.
+- **The texts and the formats**: "klo 21", "klo 20.45", "1,1 km", the non-breaking spaces, "midnight". **In Swedish** (`SwedishTests`): the web's lines for the first window, the status, the card and the week ("Öppet till kl. 21", "Må–fr", "16 min till godo"), the web's forms ("kl. 20.45", "22.11", "juni 2024"), Finland's towns by their Swedish names, the guidance's Swedish from the shared file, and that iOS picks Swedish for a phone that asks for it first. The distances are compared with what the web's `lib/format.ts` prints for the same metres.
 - **Old hours**, with the web's own cases: a check holds for exactly a year and the line shows from the day after, across a leap day too; no line without a date, with one that is no date, or with one after the day of the status; a line on every status read from hours and on none of the others; the day taken on the pharmacy's own calendar; the month in Finnish in the inessive for all twelve.
 - **A picked pharmacy**: it takes the card only when it is another than the one that leads, open or closed, also when nothing is open; a pick the results no longer hold is no pick.
 - **What leads the list** at a given moment: the nearest open one, the farther open one only while it is open, the one that opens first, nothing from data that is too old.
@@ -240,7 +240,7 @@ xcrun simctl io "iPhone 17" screenshot shot.png
 - `-walkingwait 0.05`: the list waits that long for Apple's walking times, where it is a second and a half: they never come in time, as on a slow connection.
 - `-place Kamppi`: the place search opens and looks the name up, as if it had been typed and submitted; `-place ""` only opens it. `-place Stockholm -lookup timeout` looks nothing up and shows what the view says when the search didn't answer in time. `-problem denied` shows the place search with its note, as the flow does.
 - `-home DE`: the prescription is from that country, as if it had been picked in the banner (`XX` for another country; `-home ""` forgets the pick). `-banner open`: the banner's details and sources open and in view. `-counter ePrescription|paper|doctorSends`: the counter card opens by itself on that format. With `xcrun simctl location "iPhone 17" set 59.4372,24.7454` the app stands in Tallinn: `-home FI` there shows the banner and an Estonian card that says its translation is unreviewed.
-- `-AppleLanguages "(en)"`: English, for the app's own texts. The system's location question follows the simulator's language, not this argument.
+- `-AppleLanguages "(en)"`: English, for the app's own texts; `"(sv)"` for Swedish. The system's location question follows the simulator's language, not this argument.
 - `xcrun simctl privacy "iPhone 17" reset location io.github.tilapit.auki` brings the location question back. It stays on screen until it is answered by hand or the simulator is restarted.
 
 **The video** at the top of this file: `scripts/record-tour.sh` records the Simulator's screen while the UI test `MainFlowTour` goes through the main flow at a reading pace, cuts the recording to the tour and makes it small (`docs/main-flow.mp4`, and `docs/main-flow.gif` for this page; needs ffmpeg). The tour is skipped in every other run of the touch tests. What it shows depends on the hour.

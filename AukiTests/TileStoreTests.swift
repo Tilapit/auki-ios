@@ -116,8 +116,8 @@ struct TileStoreTests {
 
 /// The name, in one place (PLAN.md, decision D4).
 struct BrandTests {
-    @Test func theAppOffersFinnishAndEnglish() {
-        #expect(Set(Bundle.main.localizations).isSuperset(of: ["fi", "en"]))
+    @Test func theAppOffersFinnishSwedishAndEnglish() {
+        #expect(Set(Bundle.main.localizations).isSuperset(of: ["fi", "sv", "en"]))
         #expect(Bundle.main.developmentLocalization == "fi")
     }
 
