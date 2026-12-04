@@ -8,7 +8,7 @@ A job application project by Janne Lappi for Treat Health. Not a Treat product, 
 
 <a href="docs/main-flow.mp4"><img src="docs/main-flow.gif" width="270" align="right" alt="The main flow: the first window's sky and street; the first view in Kamppi, Helsinki, with the nearest open pharmacy's card and its three buttons, and the others as one row under them; the list; the same card in full, in its own place; the next open pharmacy with its route on the map above it; then Riga through the place search, where a pull up shows the card's rows and what the country's pages say of a prescription from Finland"></a>
 
-**The main flow in 39 seconds**, on the right as a GIF and in full as a video ([`docs/main-flow.mp4`](docs/main-flow.mp4), which GitHub offers as a download), recorded in the Simulator on 1 Dec 2026 at 15.13 Helsinki time, standing in Kamppi:
+**The main flow in 39 seconds**, on the right as a GIF and in full as a video ([`docs/main-flow.mp4`](docs/main-flow.mp4), which GitHub offers as a download), recorded in the Simulator on 4 Dec 2026 at 10.12 Helsinki time, standing in Kamppi:
 - the first window, its sky at that hour's sun; then the first view: the card of the nearest open pharmacy, two minutes away on foot, with its row of three buttons, and the others as one row under them;
 - "Muut lähellä" pressed: the whole list; then the card pressed: that same card in full, in its own place, with the hours, the contacts and the rows under its buttons; then "Ei varastossa? Seuraava auki": the next one open takes its place, with its route on the map above it;
 - then "Riika" typed into the place search. In Riga the nearest open pharmacy is eight minutes away; a press on the grabber shows its card's rows, the counter card in Latvian among them, and another what the country's pages say of a prescription from Finland.
@@ -82,6 +82,7 @@ Shared/                   copied from the web app's repository: the test vectors
                           prescription guidance (guidance.json), which goes into the app
 scripts/refresh-shared.sh copies them again
 scripts/record-tour.sh    records the video of the main flow
+scripts/tour-frames.py    goes through a recording frame by frame: dropped frames, holds
 scripts/trace-gestures.sh measures the map and the sheet under a finger on a real iPhone (with hitches.py)
 docs/                     the video, and the figures of the pull requests
 DESIGN-LOG.md             the design decisions made here; the earlier ones are in the web app's
@@ -244,6 +245,8 @@ xcrun simctl io "iPhone 17" screenshot shot.png
 - `xcrun simctl privacy "iPhone 17" reset location io.github.tilapit.auki` brings the location question back. It stays on screen until it is answered by hand or the simulator is restarted.
 
 **The video** at the top of this file: `scripts/record-tour.sh` records the Simulator's screen while the UI test `MainFlowTour` goes through the main flow at a reading pace, cuts the recording to the tour and makes it small (`docs/main-flow.mp4`, and `docs/main-flow.gif` for this page; needs ffmpeg). The tour is skipped in every other run of the touch tests. What it shows depends on the hour.
+- **The GIF is 20 frames a second**, each frame 50 ms, with one palette read from the whole of it. That rate is the one a browser shows evenly: a GIF counts time in hundredths of a second, and 5 of them are three refreshes of a 60 Hz screen and six of a 120 Hz one. It was ten a second before, where a sheet's half second on its way is five pictures: that, and not the recording, was the stutter.
+- **`scripts/tour-frames.py` goes through a recording frame by frame**, and the script runs it on every take: the recorder writes a frame when the screen changes, 60 to 110 a second in a movement, and a sixtieth of a second without one inside a movement is a dropped frame. `KEEP=build/tour scripts/record-tour.sh` keeps the recording as it came, and `FROM=build/tour` makes the two files from it again. Record with nothing else at work on the Mac.
 
 Don't open Apple's own Maps app in the same simulator: its permission questions then stand on top of every screenshot until the simulator is erased.
 
